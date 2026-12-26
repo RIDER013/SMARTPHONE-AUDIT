@@ -3,6 +3,8 @@ package com.rider.smartphoneaudit.feature.screens
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.media.AudioManager
+import android.view.HapticFeedbackConstants
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
 import android.os.BatteryManager
@@ -19,6 +21,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -118,6 +121,8 @@ fun CoreEnginesScreen(db: AuditDatabase, navigate: (String) -> Unit) {
 @Composable
 fun HardwareInspectionScreen(db: AuditDatabase, context: Context, navigate: (String) -> Unit) {
     val scope = rememberCoroutineScope()
+    val settings by remember { SettingsRepository(context).settings }.collectAsState(initial = AppSettings())
+    val feedbackView = LocalView.current
     var message by remember { mutableStateOf(context.getString(R.string.inspection_not_started)) }
     var running by remember { mutableStateOf(false) }
     val availableDevices by db.deviceDao().observeAll().collectAsState(initial = emptyList())
@@ -213,6 +218,15 @@ fun HardwareInspectionScreen(db: AuditDatabase, context: Context, navigate: (Str
                         val completedSession = db.inspectionDao().getById(inspectionId)
                             ?: throw IllegalStateException("Inspection session was removed before completion.")
                         db.inspectionDao().update(completedSession.copy(isCompleted = true, completedAt = System.currentTimeMillis()))
+                        if (settings.hapticsEnabled) {
+                            val feedback = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.KEYBOARD_TAP
+                            feedbackView.performHapticFeedback(feedback)
+                        }
+                        if (settings.soundEnabled) {
+                            runCatching {
+                                (context.getSystemService(Context.AUDIO_SERVICE) as AudioManager).playSoundEffect(AudioManager.FX_KEY_CLICK)
+                            }
+                        }
                         message = context.getString(R.string.inspection_saved_summary, inspectionId, percent?.let { "%.0f%%".format(it) } ?: context.getString(R.string.value_unavailable), "%.2f".format(free))
                     } catch (error: Exception) {
                         message = context.getString(R.string.inspection_failed, error.localizedMessage ?: context.getString(R.string.unknown_error))
