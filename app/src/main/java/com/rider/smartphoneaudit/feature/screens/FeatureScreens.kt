@@ -119,6 +119,9 @@ fun HardwareInspectionScreen(db: AuditDatabase, context: Context, navigate: (Str
     val scope = rememberCoroutineScope()
     var message by remember { mutableStateOf(context.getString(R.string.inspection_not_started)) }
     var running by remember { mutableStateOf(false) }
+    val availableDevices by db.deviceDao().observeAll().collectAsState(initial = emptyList())
+    var selectedRepairDeviceId by remember { mutableStateOf<Long?>(null) }
+    var devicePickerExpanded by remember { mutableStateOf(false) }
     AuditPage(stringResource(R.string.hardware_title), stringResource(R.string.hardware_subtitle), navigate) {
         BatteryChargingDiagnostics(context)
         AdditionalHardwareDiagnostics(context)
@@ -127,13 +130,36 @@ fun HardwareInspectionScreen(db: AuditDatabase, context: Context, navigate: (Str
         AuditCard(stringResource(R.string.guided_checks), stringResource(R.string.guided_checks_body))
         CameraMicrophoneDiagnostics(context)
         AdvancedTouchDiagnostics()
+        OutlinedButton(onClick = { devicePickerExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+            val selectedDevice = availableDevices.firstOrNull { it.id == selectedRepairDeviceId }
+            Text(selectedDevice?.let { "${it.label.ifBlank { it.manufacturer + " " + it.model }} · Repair Shop device" } ?: "This phone (automatic)")
+        }
+        DropdownMenu(expanded = devicePickerExpanded, onDismissRequest = { devicePickerExpanded = false }) {
+            DropdownMenuItem(text = { Text("This phone (automatic)") }, onClick = {
+                selectedRepairDeviceId = null
+                devicePickerExpanded = false
+            })
+            availableDevices.forEach { device ->
+                DropdownMenuItem(
+                    text = { Text("${device.label.ifBlank { device.manufacturer + " " + device.model }}${if (device.customerId != null) " · Repair Shop" else ""}") },
+                    onClick = { selectedRepairDeviceId = device.id; devicePickerExpanded = false }
+                )
+            }
+        }
         Button(
             enabled = !running,
             onClick = {
                 scope.launch {
                     running = true
                     try {
-                        val deviceId = db.deviceDao().insert(
+                        val selectedDevice = selectedRepairDeviceId?.let { db.deviceDao().getById(it) }
+                        val existingThisPhone = db.deviceDao().getAll().firstOrNull {
+                            it.customerId == null &&
+                                it.manufacturer.equals(Build.MANUFACTURER.orEmpty(), true) &&
+                                it.model.equals(Build.MODEL.orEmpty(), true) &&
+                                it.deviceName.equals(Build.DEVICE.orEmpty(), true)
+                        }
+                        val deviceId = selectedDevice?.id ?: existingThisPhone?.id ?: db.deviceDao().insert(
                             DeviceEntity(
                                 manufacturer = Build.MANUFACTURER.orEmpty(),
                                 model = Build.MODEL.orEmpty(),
