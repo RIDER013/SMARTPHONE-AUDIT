@@ -134,14 +134,16 @@ fun AdditionalHardwareDiagnostics(context: Context) {
     }
     var sensorTestRunning by remember { mutableStateOf(false) }
     val sensorSamples = remember { mutableStateMapOf<Int, String>() }
-    val lastSensorUiUpdate = remember { mutableLongStateOf(0L) }
+    val lastSensorUiUpdateByType = remember { mutableStateMapOf<Int, Long>() }
     DisposableEffect(sensorTestRunning) {
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
                 val now = SystemClock.elapsedRealtime()
-                if (now - lastSensorUiUpdate.longValue >= 250L) {
-                    lastSensorUiUpdate.longValue = now
-                    sensorSamples[event.sensor.type] = event.values.take(3).joinToString { String.format("%.2f", it) }
+                val sensorType = event.sensor.type
+                val lastUpdate = lastSensorUiUpdateByType[sensorType] ?: 0L
+                if (now - lastUpdate >= 250L) {
+                    lastSensorUiUpdateByType[sensorType] = now
+                    sensorSamples[sensorType] = event.values.take(3).joinToString { String.format("%.2f", it) }
                 }
             }
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
