@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import com.rider.smartphoneaudit.R
 import androidx.core.content.FileProvider
+import androidx.room.withTransaction
 import com.rider.smartphoneaudit.core.data.*
 import com.rider.smartphoneaudit.core.domain.*
 import kotlinx.coroutines.launch
@@ -159,21 +160,30 @@ fun HardwareInspectionScreen(db: AuditDatabase, context: Context, navigate: (Str
                     running = true
                     try {
                         val selectedDevice = selectedRepairDeviceId?.let { db.deviceDao().getById(it) }
-                        val existingThisPhone = db.deviceDao().getAll().firstOrNull {
-                            it.customerId == null &&
-                                it.manufacturer.equals(Build.MANUFACTURER.orEmpty(), true) &&
-                                it.model.equals(Build.MODEL.orEmpty(), true) &&
-                                it.deviceName.equals(Build.DEVICE.orEmpty(), true)
-                        }
-                        val deviceId = selectedDevice?.id ?: existingThisPhone?.id ?: db.deviceDao().insert(
-                            DeviceEntity(
+                        val deviceId = selectedDevice?.id ?: db.withTransaction {
+                            val matchingDevices = db.deviceDao().getAll().filter {
+                                it.customerId == null &&
+                                    it.manufacturer.equals(Build.MANUFACTURER.orEmpty(), true) &&
+                                    it.model.equals(Build.MODEL.orEmpty(), true) &&
+                                    it.deviceName.equals(Build.DEVICE.orEmpty(), true)
+                            }
+                            val canonical = matchingDevices.minByOrNull { it.createdAt } ?: DeviceEntity(
                                 manufacturer = Build.MANUFACTURER.orEmpty(),
                                 model = Build.MODEL.orEmpty(),
                                 deviceName = Build.DEVICE.orEmpty(),
                                 androidVersion = Build.VERSION.RELEASE.orEmpty(),
                                 sdkVersion = Build.VERSION.SDK_INT
-                            )
-                        )
+                            ).let { entity -> entity.copy(id = db.deviceDao().insert(entity)) }
+                            matchingDevices.filter { it.id != canonical.id }.forEach { duplicate ->
+                                db.inspectionDao().reassignDevice(duplicate.id, canonical.id)
+                                db.repairRecordDao().reassignDevice(duplicate.id, canonical.id)
+                                db.technicianNoteDao().reassignDevice(duplicate.id, canonical.id)
+                                db.comparisonRecordDao().reassignDevice(duplicate.id, canonical.id)
+                                db.retestReminderDao().reassignDevice(duplicate.id, canonical.id)
+                                db.deviceDao().deleteById(duplicate.id)
+                            }
+                            canonical.id
+                        }
                         val inspectionId = db.inspectionDao().insert(
                             InspectionSessionEntity(deviceId = deviceId, title = context.getString(R.string.device_inspection_title, DateFormat.getDateTimeInstance().format(Date())))
                         )
