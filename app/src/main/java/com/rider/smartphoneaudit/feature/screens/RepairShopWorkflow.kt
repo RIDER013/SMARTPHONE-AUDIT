@@ -62,6 +62,8 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
     var message by remember { mutableStateOf(context.getString(R.string.shop_initial_message)) }
     var pendingDeleteCustomer by remember { mutableStateOf<CustomerEntity?>(null) }
     var pendingDeleteDevice by remember { mutableStateOf<DeviceEntity?>(null) }
+    var pendingDeleteJob by remember { mutableStateOf<RepairRecordEntity?>(null) }
+    var pendingDeleteNote by remember { mutableStateOf<TechnicianNoteEntity?>(null) }
 
     val customerById = remember(customers) { customers.associateBy { it.id } }
     val devicesForCustomer = remember(allDevices, selectedCustomerId) {
@@ -176,6 +178,38 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
             }) { Text(auditText("Delete device")) }
         },
         dismissButton = { TextButton(onClick = { pendingDeleteDevice = null }) { Text(auditText("Cancel")) } }
+    )
+
+    if (pendingDeleteJob != null) AlertDialog(
+        onDismissRequest = { pendingDeleteJob = null },
+        title = { Text(auditText("Delete job?")) },
+        text = { Text(auditText("This permanently deletes the selected service job.")) },
+        confirmButton = {
+            TextButton(onClick = {
+                val job = pendingDeleteJob
+                if (job != null) scope.launch {
+                    db.repairRecordDao().deleteById(job.id)
+                    message = context.getString(R.string.service_intake_saved)
+                    pendingDeleteJob = null
+                }
+            }) { Text(auditText("Delete job")) }
+        },
+        dismissButton = { TextButton(onClick = { pendingDeleteJob = null }) { Text(auditText("Cancel")) } }
+    )
+    if (pendingDeleteNote != null) AlertDialog(
+        onDismissRequest = { pendingDeleteNote = null },
+        title = { Text(auditText("Delete note?")) },
+        text = { Text(auditText("This permanently deletes the selected technician note.")) },
+        confirmButton = {
+            TextButton(onClick = {
+                val note = pendingDeleteNote
+                if (note != null) scope.launch {
+                    db.technicianNoteDao().deleteById(note.id)
+                    pendingDeleteNote = null
+                }
+            }) { Text(auditText("Delete note")) }
+        },
+        dismissButton = { TextButton(onClick = { pendingDeleteNote = null }) { Text(auditText("Cancel")) } }
     )
 
     Column(
@@ -410,7 +444,7 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
                         Text(stringResource(R.string.customer_acknowledgement_recorded, DateFormat.getDateTimeInstance().format(Date(job.acknowledgementAt))))
                     }
                     Text(auditText("Acknowledgement records receipt/confirmation only; it is not a legal certification."), style = MaterialTheme.typography.bodySmall)
-                    TextButton(onClick = { scope.launch { db.repairRecordDao().deleteById(job.id) } }) { Text(auditText("Delete job record")) }
+                    TextButton(onClick = { pendingDeleteJob = job }) { Text(auditText("Delete job record")) }
                 }
             }
         }
@@ -434,7 +468,7 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
                 Column(Modifier.padding(12.dp)) {
                     Text(note.note)
                     Text(stringResource(R.string.note_customer_device_date, note.customerId?.toString() ?: "—", note.deviceId?.toString() ?: "—", DateFormat.getDateTimeInstance().format(Date(note.createdAt))), style = MaterialTheme.typography.bodySmall)
-                    TextButton(onClick = { scope.launch { db.technicianNoteDao().deleteById(note.id) } }) { Text(auditText("Delete note")) }
+                    TextButton(onClick = { pendingDeleteNote = note }) { Text(auditText("Delete note")) }
                 }
             }
         }
