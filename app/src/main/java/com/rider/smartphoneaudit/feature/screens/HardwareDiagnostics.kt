@@ -36,6 +36,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.io.File
 import java.util.concurrent.Executor
@@ -134,6 +136,7 @@ private fun CameraDiagnosticCard(context: Context) {
 
 @Composable
 private fun MicrophoneDiagnosticCard(context: Context) {
+    val lifecycleOwner = LocalLifecycleOwner.current
     var granted by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
     }
@@ -146,10 +149,27 @@ private fun MicrophoneDiagnosticCard(context: Context) {
 
     DisposableEffect(Unit) {
         onDispose {
+            try { if (recording) recorder?.stop() } catch (_: Exception) { }
             try { recorder?.release() } catch (_: Exception) { }
             try { player?.release() } catch (_: Exception) { }
             recordingFile?.delete()
         }
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP && recording) {
+                try { recorder?.stop() } catch (_: Exception) { }
+                try { recorder?.release() } catch (_: Exception) { }
+                recorder = null
+                recording = false
+                recordingFile?.delete()
+                recordingFile = null
+                try { player?.release() } catch (_: Exception) { }
+                player = null
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     Card(Modifier.fillMaxWidth()) {
