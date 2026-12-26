@@ -205,6 +205,8 @@ interface ReportRecordDao {
     @Insert suspend fun insert(entity: ReportRecordEntity): Long
     @Query("SELECT * FROM report_records ORDER BY generatedAt DESC") fun observeAll(): Flow<List<ReportRecordEntity>>
     @Query("SELECT * FROM report_records") suspend fun getAll(): List<ReportRecordEntity>
+    @Query("SELECT * FROM report_records WHERE inspectionId = :inspectionId") suspend fun getForInspection(inspectionId: Long): List<ReportRecordEntity>
+    @Query("DELETE FROM report_records WHERE inspectionId = :inspectionId") suspend fun deleteForInspection(inspectionId: Long)
     @Query("DELETE FROM report_records") suspend fun deleteAll()
 }
 
@@ -213,6 +215,7 @@ interface ComparisonRecordDao {
     @Insert suspend fun insert(entity: ComparisonRecordEntity): Long
     @Query("SELECT * FROM comparison_records ORDER BY createdAt DESC") fun observeAll(): Flow<List<ComparisonRecordEntity>>
     @Query("SELECT * FROM comparison_records") suspend fun getAll(): List<ComparisonRecordEntity>
+    @Query("DELETE FROM comparison_records WHERE deviceId = :deviceId") suspend fun deleteForDevice(deviceId: Long)
     @Query("DELETE FROM comparison_records") suspend fun deleteAll()
 }
 
@@ -222,6 +225,8 @@ interface RetestReminderDao {
     @Update suspend fun update(entity: RetestReminderEntity)
     @Query("SELECT * FROM retest_reminders ORDER BY dueAt ASC") fun observeAll(): Flow<List<RetestReminderEntity>>
     @Query("SELECT * FROM retest_reminders") suspend fun getAll(): List<RetestReminderEntity>
+    @Query("DELETE FROM retest_reminders WHERE deviceId = :deviceId") suspend fun deleteForDevice(deviceId: Long)
+    @Query("DELETE FROM retest_reminders WHERE inspectionId = :inspectionId") suspend fun deleteForInspection(inspectionId: Long)
     @Query("DELETE FROM retest_reminders") suspend fun deleteAll()
 }
 
