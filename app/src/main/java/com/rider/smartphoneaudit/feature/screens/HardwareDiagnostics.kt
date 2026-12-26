@@ -143,69 +143,7 @@ private fun CameraDiagnosticCard(context: Context) {
         }
     }
 
-    if (showFullTouchGrid) {
-        Dialog(
-            onDismissRequest = { showFullTouchGrid = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false)
-        ) {
-            val dialogView = LocalView.current
-            val dialogWindow = (dialogView.parent as? DialogWindowProvider)?.window
-            val oldSystemUi = dialogWindow?.decorView?.systemUiVisibility ?: 0
-            SideEffect {
-                dialogWindow?.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
-                dialogWindow?.decorView?.systemUiVisibility =
-                    View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
-                        View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-            }
-            DisposableEffect(dialogWindow) {
-                onDispose { dialogWindow?.decorView?.systemUiVisibility = oldSystemUi }
-            }
-            Column(
-                Modifier.fillMaxSize().background(Color.Black).padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Touch Grid (30)", color = Color.White, style = MaterialTheme.typography.titleLarge)
-                    TextButton(onClick = { showFullTouchGrid = false }) { Text("Exit", color = Color.White) }
-                }
-                Box(
-                    Modifier.weight(1f).fillMaxWidth().background(Color(0xFF202020))
-                        .pointerInput(Unit) {
-                            awaitEachGesture {
-                                awaitFirstDown()
-                                do {
-                                    val event = awaitPointerEvent()
-                                    event.changes.filter { it.pressed }.forEach { change ->
-                                        val col = (change.position.x / (size.width / 5f)).toInt().coerceIn(0, 4)
-                                        val row = (change.position.y / (size.height / 6f)).toInt().coerceIn(0, 5)
-                                        visited = visited + (row * 5 + col)
-                                    }
-                                } while (event.changes.any { it.pressed })
-                            }
-                        }
-                ) {
-                    Canvas(Modifier.fillMaxSize()) {
-                        val cellW = size.width / 5f
-                        val cellH = size.height / 6f
-                        for (row in 0 until 6) for (col in 0 until 5) {
-                            val index = row * 5 + col
-                            drawRect(
-                                color = if (index in visited) Color(0xFF2E9D68) else Color(0xFF303030),
-                                topLeft = androidx.compose.ui.geometry.Offset(col * cellW, row * cellH),
-                                size = androidx.compose.ui.geometry.Size(cellW, cellH)
-                            )
-                            drawRect(Color.White.copy(alpha = 0.7f), androidx.compose.ui.geometry.Offset(col * cellW, row * cellH), androidx.compose.ui.geometry.Size(cellW, cellH), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
-                        }
-                    }
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Marked: ${visited.size}/30", color = Color.White)
-                    TextButton(onClick = { visited = emptySet() }) { Text("Reset", color = Color.White) }
-                    TextButton(onClick = { showFullTouchGrid = false }) { Text("Exit", color = Color.White) }
-                }
-            }
-        }
-    }
+
 }
 
 @Composable
@@ -395,6 +333,70 @@ fun AdvancedTouchDiagnostics() {
                 Text(if (maxPointers >= 2) stringResource(R.string.multitouch_detected) else stringResource(R.string.multitouch_not_confirmed))
                 Text(if (transformSeen) stringResource(R.string.transform_detected) else stringResource(R.string.try_transform_gesture))
                 OutlinedButton(onClick = { maxPointers = 0; transformSeen = false; zoom = 1f; rotation = 0f }) { Text(auditText("Reset touch test")) }
+            }
+        }
+    }
+
+    if (showFullTouchGrid) {
+        Dialog(
+            onDismissRequest = { showFullTouchGrid = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            val dialogView = LocalView.current
+            val dialogWindow = (dialogView.parent as? DialogWindowProvider)?.window
+            val oldSystemUi = dialogWindow?.decorView?.systemUiVisibility ?: 0
+            SideEffect {
+                dialogWindow?.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+                dialogWindow?.decorView?.systemUiVisibility =
+                    View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                        View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+            }
+            DisposableEffect(dialogWindow) {
+                onDispose { dialogWindow?.decorView?.systemUiVisibility = oldSystemUi }
+            }
+            Column(
+                Modifier.fillMaxSize().background(Color.Black).padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Touch Grid (30)", color = Color.White, style = MaterialTheme.typography.titleLarge)
+                    TextButton(onClick = { showFullTouchGrid = false }) { Text("Exit", color = Color.White) }
+                }
+                Box(
+                    Modifier.weight(1f).fillMaxWidth().background(Color(0xFF202020))
+                        .pointerInput(Unit) {
+                            awaitEachGesture {
+                                awaitFirstDown()
+                                do {
+                                    val event = awaitPointerEvent()
+                                    event.changes.filter { it.pressed }.forEach { change ->
+                                        val col = (change.position.x / (size.width / 5f)).toInt().coerceIn(0, 4)
+                                        val row = (change.position.y / (size.height / 6f)).toInt().coerceIn(0, 5)
+                                        visited = visited + (row * 5 + col)
+                                    }
+                                } while (event.changes.any { it.pressed })
+                            }
+                        }
+                ) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val cellW = size.width / 5f
+                        val cellH = size.height / 6f
+                        for (row in 0 until 6) for (col in 0 until 5) {
+                            val index = row * 5 + col
+                            drawRect(
+                                color = if (index in visited) Color(0xFF2E9D68) else Color(0xFF303030),
+                                topLeft = androidx.compose.ui.geometry.Offset(col * cellW, row * cellH),
+                                size = androidx.compose.ui.geometry.Size(cellW, cellH)
+                            )
+                            drawRect(Color.White.copy(alpha = 0.7f), androidx.compose.ui.geometry.Offset(col * cellW, row * cellH), androidx.compose.ui.geometry.Size(cellW, cellH), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Marked: ${visited.size}/30", color = Color.White)
+                    TextButton(onClick = { visited = emptySet() }) { Text("Reset", color = Color.White) }
+                    TextButton(onClick = { showFullTouchGrid = false }) { Text("Exit", color = Color.White) }
+                }
             }
         }
     }
