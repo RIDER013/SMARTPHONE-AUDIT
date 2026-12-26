@@ -462,7 +462,7 @@
     <string name="compare_outcome_unavailable">अनुपलब्ध</string>
     <string name="compare_outcome_changed">स्थिति बदली / दिशा अनिर्णायक</string>
     <string name="compare_outcome_measurement">माप बदला; दिशा का अर्थ नहीं निकाला गया</string>
-    <string name="retest_reminders">दोबारा जांच रिमाइंडर</string>
+    <string name="retest_reminders">दोबारा जांच सूची</string>
     <string name="retest_due_in_days">कितने दिन बाद याद दिलाएं</string>
     <string name="retest_note">रिमाइंडर नोट (वैकल्पिक)</string>
     <string name="retest_create">दोबारा जांच रिमाइंडर बनाएं</string>
