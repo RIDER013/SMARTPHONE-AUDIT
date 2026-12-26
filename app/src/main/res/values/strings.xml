@@ -463,7 +463,7 @@
     <string name="compare_outcome_unavailable">Unavailable</string>
     <string name="compare_outcome_changed">Status changed / inconclusive direction</string>
     <string name="compare_outcome_measurement">Measurement changed; direction not interpreted</string>
-    <string name="retest_reminders">Retest reminders</string>
+    <string name="retest_reminders">Retest list</string>
     <string name="retest_due_in_days">Remind after days</string>
     <string name="retest_note">Reminder note (optional)</string>
     <string name="retest_create">Create retest reminder</string>
