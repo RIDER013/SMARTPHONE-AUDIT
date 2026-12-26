@@ -359,10 +359,6 @@ fun RepairIntelligenceWorkflowScreen(db: AuditDatabase, navigate: (String) -> Un
 @Composable
 fun ConnectivityDiagnostics(context: Context) {
     var refreshCount by remember { mutableIntStateOf(0) }
-    var locationGranted by remember { mutableStateOf(context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED || context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) }
-    val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
-        locationGranted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true || grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
-    }
     val pm = context.packageManager
     val wifiSupported = pm.hasSystemFeature(PackageManager.FEATURE_WIFI)
     val bluetoothSupported = pm.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH)
@@ -380,9 +376,9 @@ fun ConnectivityDiagnostics(context: Context) {
     val network = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     val caps = runCatching { network.getNetworkCapabilities(network.activeNetwork) }.getOrNull()
     val mobile = if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true) context.getString(R.string.connectivity_connected) else context.getString(R.string.connectivity_disconnected)
-    val gpsProviderEnabled = if (locationGranted) runCatching {
+    val gpsProviderEnabled = runCatching {
         (context.getSystemService(Context.LOCATION_SERVICE) as LocationManager).isProviderEnabled(LocationManager.GPS_PROVIDER)
-    }.getOrDefault(false) else false
+    }.getOrDefault(false)
     val usbCount = runCatching { (context.getSystemService(Context.USB_SERVICE) as UsbManager).deviceList.size }.getOrDefault(0)
     val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
     val plug = battery?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0
@@ -393,7 +389,7 @@ fun ConnectivityDiagnostics(context: Context) {
         else -> context.getString(R.string.charge_source_battery)
     }
     WorkflowCard(stringResource(R.string.connectivity_tests), stringResource(R.string.connectivity_limitation)) {
-        RiderAiTestGuide("Wi-Fi, Bluetooth, GPS, mobile network ani USB", listOf("Wi-Fi setting on kara ani app madhye parat yeun current Wi-Fi state paha.", "Bluetooth on kara; nearby trusted device sobat pairing status phone settings madhye check kara.", "Location/GPS on kara ani location permission status paha.", "Mobile network sathi mobile data on karun connected/disconnected state paha.", "USB cable connect kara ani detected USB device count/source paha."), "Wi-Fi/Bluetooth capabilities ani current state, GPS capability/permission, mobile transport ani USB detection.", "He checks radio quality, internet speed, GPS fix accuracy kiwa Bluetooth data transfer certify karat nahit.")
+        RiderAiTestGuide("Wi-Fi, Bluetooth, GPS, mobile network ani USB", listOf("Wi-Fi setting on kara ani app madhye parat yeun current Wi-Fi state paha.", "Bluetooth on kara; nearby trusted device sobat pairing status phone settings madhye check kara.", "Phone settings madhye GPS on/off state paha.", "Mobile network sathi mobile data on karun connected/disconnected state paha.", "USB cable connect kara ani detected USB device count/source paha."), "Wi-Fi/Bluetooth capabilities ani current state, GPS capability/permission, mobile transport ani USB detection.", "He checks radio quality, internet speed, GPS fix accuracy kiwa Bluetooth data transfer certify karat nahit.")
         Text(context.getString(R.string.connectivity_wifi_capability, if (wifiSupported) context.getString(R.string.feature_available) else context.getString(R.string.connectivity_not_supported)))
         Text(context.getString(R.string.connectivity_wifi_state, wifiState))
         Text(context.getString(R.string.connectivity_bluetooth_capability, if (bluetoothSupported) context.getString(R.string.feature_available) else context.getString(R.string.connectivity_not_supported)))
@@ -401,9 +397,7 @@ fun ConnectivityDiagnostics(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !bluetoothGranted) Button(onClick = { bluetoothPermission.launch(Manifest.permission.BLUETOOTH_CONNECT) }) { Text("Allow Bluetooth status check") }
         Text(context.getString(R.string.connectivity_mobile, mobile))
         Text(context.getString(R.string.connectivity_gps, if (gpsSupported) context.getString(R.string.feature_available) else context.getString(R.string.connectivity_not_supported)))
-        Text(context.getString(R.string.connectivity_location_permission, if (locationGranted) context.getString(R.string.permission_granted) else context.getString(R.string.permission_not_granted)))
-        Text("GPS provider: " + when { !gpsSupported -> "Not supported"; !locationGranted -> "Permission required"; gpsProviderEnabled -> "Enabled"; else -> "Disabled" })
-        if (!locationGranted) Button(onClick = { locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }) { Text("Allow location for GPS check") }
+        Text("GPS provider: " + when { !gpsSupported -> "Not supported"; gpsProviderEnabled -> "Enabled"; else -> "Disabled" })
         Button(onClick = { refreshCount++ }, modifier = Modifier.fillMaxWidth()) { Text("Refresh connectivity status ($refreshCount)") }
         Text(context.getString(R.string.connectivity_usb, usbCount, source))
     }
