@@ -266,6 +266,7 @@ fun RepairIntelligenceWorkflowScreen(db: AuditDatabase, navigate: (String) -> Un
     val context = LocalContext.current
     val sessions by db.inspectionDao().observeAll().collectAsState(initial = emptyList())
     val comparisons by db.comparisonRecordDao().observeAll().collectAsState(initial = emptyList())
+    val allTestRecords by db.auditTestRecordDao().observeAll().collectAsState(initial = emptyList())
     val reminders by db.retestReminderDao().observeAll().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     var beforeId by remember { mutableLongStateOf(0L) }
@@ -316,7 +317,8 @@ fun RepairIntelligenceWorkflowScreen(db: AuditDatabase, navigate: (String) -> Un
                 ComparisonOutcome.MEASUREMENT_CHANGED -> stringResource(R.string.compare_outcome_measurement)
                 ComparisonOutcome.STATUS_CHANGED -> stringResource(R.string.compare_outcome_changed)
             }
-            WorkflowCard(item.testId + " · " + label, item.summary)
+            val displayTestName = allTestRecords.firstOrNull { it.testId == item.testId }?.testName ?: item.testId
+            WorkflowCard(displayTestName + " · " + label, item.summary)
         }
         Text(stringResource(R.string.compare_history), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
         comparisons.forEach { item ->
