@@ -47,6 +47,9 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -92,22 +95,60 @@ fun AdditionalHardwareDiagnostics(context: Context) {
     }
 
     var audioMessage by remember { mutableStateOf(context.getString(R.string.audio_test_not_run)) }
-    fun playAudioTone(stream: Int, successText: String) {
+    fun playAudioTone(stream: Int, successText: String, routeToEarpiece: Boolean = false) {
+        val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val previousMode = audioManager.mode
+        val previousSpeakerphone = audioManager.isSpeakerphoneOn
+        var routed = false
+        var tone: ToneGenerator? = null
         try {
-            val tone = ToneGenerator(stream, 85)
+            if (routeToEarpiece) {
+                audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    val earpiece = audioManager.availableCommunicationDevices.firstOrNull {
+                        it.type == android.media.AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
+                    }
+                    if (earpiece != null) routed = audioManager.setCommunicationDevice(earpiece)
+                } else {
+                    @Suppress("DEPRECATION")
+                    run { audioManager.isSpeakerphoneOn = false }
+                    routed = true
+                }
+            }
+            tone = ToneGenerator(stream, 85)
             val started = tone.startTone(ToneGenerator.TONE_PROP_BEEP, 650)
             if (!started) {
                 tone.release()
                 audioMessage = context.getString(R.string.audio_test_unavailable)
+                if (routeToEarpiece) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) audioManager.clearCommunicationDevice()
+                    @Suppress("DEPRECATION")
+                    run { audioManager.isSpeakerphoneOn = previousSpeakerphone }
+                    audioManager.mode = previousMode
+                }
             } else {
                 audioMessage = successText
+                val activeTone = tone
                 scope.launch {
                     delay(750)
-                    tone.stopTone()
-                    tone.release()
+                    activeTone.stopTone()
+                    activeTone.release()
+                    if (routeToEarpiece) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) audioManager.clearCommunicationDevice()
+                        @Suppress("DEPRECATION")
+                        run { audioManager.isSpeakerphoneOn = previousSpeakerphone }
+                        audioManager.mode = previousMode
+                    }
                 }
             }
         } catch (_: Exception) {
+            runCatching { tone?.release() }
+            if (routeToEarpiece) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) runCatching { audioManager.clearCommunicationDevice() }
+                @Suppress("DEPRECATION")
+                runCatching { audioManager.isSpeakerphoneOn = previousSpeakerphone }
+                audioManager.mode = previousMode
+            }
             audioMessage = context.getString(R.string.audio_test_unavailable)
         }
     }
@@ -133,6 +174,17 @@ fun AdditionalHardwareDiagnostics(context: Context) {
         }
     }
     var sensorTestRunning by remember { mutableStateOf(false) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                torchOn = false
+                sensorTestRunning = false
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val sensorSamples = remember { mutableStateMapOf<Int, String>() }
     val lastSensorUiUpdateByType = remember { mutableStateMapOf<Int, Long>() }
     DisposableEffect(sensorTestRunning) {
@@ -179,7 +231,7 @@ fun AdditionalHardwareDiagnostics(context: Context) {
                 RiderAiTestGuide("Speaker ani earpiece", listOf("Media volume madhyam patalivar theva ani silent mode check kara.", "Test speaker dabun phone cha loudspeaker aika.", "Test earpiece dabun receiver madhun beep yeto ka aika.", "Awaz spashta, crackle, khup kami kiwa bilkul nahi he lakshat theva."), "Donhi audio routes madhun awaz yeto ka; user confirmation avashyak aahe.", "Beep play zala mhanje speaker quality automatically pass hot nahi.")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { playAudioTone(AudioManager.STREAM_MUSIC, context.getString(R.string.speaker_tone_played)) }) { Text(stringResource(R.string.test_speaker)) }
-                    OutlinedButton(onClick = { playAudioTone(AudioManager.STREAM_VOICE_CALL, context.getString(R.string.earpiece_tone_played)) }) { Text(stringResource(R.string.test_earpiece)) }
+                    OutlinedButton(onClick = { playAudioTone(AudioManager.STREAM_VOICE_CALL, context.getString(R.string.earpiece_tone_played), routeToEarpiece = true) }) { Text(stringResource(R.string.test_earpiece)) }
                 }
                 Text(audioMessage, style = MaterialTheme.typography.bodySmall)
                 Text(stringResource(R.string.audio_confirmation_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
