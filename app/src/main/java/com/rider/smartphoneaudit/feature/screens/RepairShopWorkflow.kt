@@ -110,7 +110,14 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
                             linkedDevices.forEach { device ->
                                 db.inspectionDao().getForDevice(device.id).forEach { session ->
                                     db.auditTestRecordDao().deleteForInspection(session.id)
+                                    db.reportRecordDao().getForInspection(session.id).forEach { report ->
+                                        java.io.File(context.filesDir, "reports/${report.fileName}").delete()
+                                    }
+                                    db.reportRecordDao().deleteForInspection(session.id)
+                                    db.retestReminderDao().deleteForInspection(session.id)
                                 }
+                                db.comparisonRecordDao().deleteForDevice(device.id)
+                                db.retestReminderDao().deleteForDevice(device.id)
                                 db.repairRecordDao().deleteForDevice(device.id)
                                 db.technicianNoteDao().deleteForDevice(device.id)
                                 db.inspectionDao().deleteForDevice(device.id)
@@ -146,7 +153,14 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
                         db.withTransaction {
                             db.inspectionDao().getForDevice(device.id).forEach { session ->
                                 db.auditTestRecordDao().deleteForInspection(session.id)
+                                db.reportRecordDao().getForInspection(session.id).forEach { report ->
+                                    java.io.File(context.filesDir, "reports/${report.fileName}").delete()
+                                }
+                                db.reportRecordDao().deleteForInspection(session.id)
+                                db.retestReminderDao().deleteForInspection(session.id)
                             }
+                            db.comparisonRecordDao().deleteForDevice(device.id)
+                            db.retestReminderDao().deleteForDevice(device.id)
                             db.repairRecordDao().deleteForDevice(device.id)
                             db.technicianNoteDao().deleteForDevice(device.id)
                             db.inspectionDao().deleteForDevice(device.id)
