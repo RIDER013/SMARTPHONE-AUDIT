@@ -26,10 +26,11 @@ object LocalBackupManager {
         val sessions = database.inspectionDao().getAll()
         val customerIds = customers.mapTo(hashSetOf()) { it.id }
         val deviceById = devices.associateBy { it.id }
-        val sessionById = sessions.associateBy { it.id }
+        val validSessions = sessions.filter { it.deviceId in deviceById }
+        val sessionById = validSessions.associateBy { it.id }
         root.put("customers", JSONArray().apply { customers.forEach { put(it.toJson()) } })
         root.put("devices", JSONArray().apply { devices.forEach { put(it.toJson()) } })
-        root.put("sessions", JSONArray().apply { sessions.filter { it.deviceId in deviceById }.forEach { put(it.toJson()) } })
+        root.put("sessions", JSONArray().apply { validSessions.forEach { put(it.toJson()) } })
         root.put("tests", JSONArray().apply {
             database.auditTestRecordDao().getAll().filter { it.inspectionId in sessionById }.forEach { put(it.toJson()) }
         })
