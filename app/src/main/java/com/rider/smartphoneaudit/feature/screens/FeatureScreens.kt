@@ -12,6 +12,7 @@ import android.os.StatFs
 import android.hardware.Sensor
 import android.hardware.SensorManager
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -290,7 +291,7 @@ fun SettingsQualityScreen(db: AuditDatabase, repository: SettingsRepository, con
     val scope = rememberCoroutineScope()
     AuditPage(stringResource(R.string.settings_title), stringResource(R.string.settings_subtitle), navigate) {
         Text(stringResource(R.string.language), style = MaterialTheme.typography.titleMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("SYSTEM", "ENGLISH", "HINDI", "MARATHI").forEach { value ->
                 val label = when (value) {
                     "SYSTEM" -> stringResource(R.string.language_system)
@@ -314,7 +315,6 @@ fun SettingsQualityScreen(db: AuditDatabase, repository: SettingsRepository, con
         }
         SettingToggle(stringResource(R.string.sound_feedback), settings.soundEnabled) { scope.launch { repository.setSound(it) } }
         SettingToggle(stringResource(R.string.haptic_feedback), settings.hapticsEnabled) { scope.launch { repository.setHaptics(it) } }
-        SettingToggle(stringResource(R.string.offline_preference), settings.offlineMode) { scope.launch { repository.setOffline(it) } }
         AuditCard(stringResource(R.string.privacy_title), stringResource(R.string.privacy_body))
         AuditCard(stringResource(R.string.data_management), stringResource(R.string.data_management_body))
         AuditCard(stringResource(R.string.accessibility_review), stringResource(R.string.accessibility_review_body))
