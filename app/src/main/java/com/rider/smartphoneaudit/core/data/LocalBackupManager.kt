@@ -21,15 +21,46 @@ object LocalBackupManager {
             .put("schemaVersion", VERSION)
             .put("createdAt", System.currentTimeMillis())
             .put("app", "SMARTPHONE AUDIT by RIDER")
-        root.put("customers", JSONArray().apply { database.customerDao().getAll().forEach { put(it.toJson()) } })
-        root.put("devices", JSONArray().apply { database.deviceDao().getAll().forEach { put(it.toJson()) } })
-        root.put("sessions", JSONArray().apply { database.inspectionDao().getAll().forEach { put(it.toJson()) } })
-        root.put("tests", JSONArray().apply { database.auditTestRecordDao().getAll().forEach { put(it.toJson()) } })
-        root.put("repairs", JSONArray().apply { database.repairRecordDao().getAll().forEach { put(it.toJson()) } })
-        root.put("notes", JSONArray().apply { database.technicianNoteDao().getAll().forEach { put(it.toJson()) } })
-        root.put("reports", JSONArray().apply { database.reportRecordDao().getAll().forEach { put(it.toJson()) } })
-        root.put("comparisons", JSONArray().apply { database.comparisonRecordDao().getAll().forEach { put(it.toJson()) } })
-        root.put("reminders", JSONArray().apply { database.retestReminderDao().getAll().forEach { put(it.toJson()) } })
+        val customers = database.customerDao().getAll()
+        val devices = database.deviceDao().getAll()
+        val sessions = database.inspectionDao().getAll()
+        val customerIds = customers.mapTo(hashSetOf()) { it.id }
+        val deviceById = devices.associateBy { it.id }
+        val sessionById = sessions.associateBy { it.id }
+        root.put("customers", JSONArray().apply { customers.forEach { put(it.toJson()) } })
+        root.put("devices", JSONArray().apply { devices.forEach { put(it.toJson()) } })
+        root.put("sessions", JSONArray().apply { sessions.filter { it.deviceId in deviceById }.forEach { put(it.toJson()) } })
+        root.put("tests", JSONArray().apply {
+            database.auditTestRecordDao().getAll().filter { it.inspectionId in sessionById }.forEach { put(it.toJson()) }
+        })
+        root.put("repairs", JSONArray().apply {
+            database.repairRecordDao().getAll().filter { repair ->
+                repair.deviceId in deviceById &&
+                    (repair.customerId == null || repair.customerId in customerIds) &&
+                    (repair.inspectionId == null || sessionById[repair.inspectionId]?.deviceId == repair.deviceId)
+            }.forEach { put(it.toJson()) }
+        })
+        root.put("notes", JSONArray().apply {
+            database.technicianNoteDao().getAll().filter { note ->
+                (note.customerId == null || note.customerId in customerIds) &&
+                    (note.deviceId == null || note.deviceId in deviceById)
+            }.forEach { put(it.toJson()) }
+        })
+        root.put("reports", JSONArray().apply {
+            database.reportRecordDao().getAll().filter { it.inspectionId in sessionById }.forEach { put(it.toJson()) }
+        })
+        root.put("comparisons", JSONArray().apply {
+            database.comparisonRecordDao().getAll().filter { comparison ->
+                val before = sessionById[comparison.beforeInspectionId]
+                val after = sessionById[comparison.afterInspectionId]
+                comparison.deviceId in deviceById && before?.deviceId == comparison.deviceId && after?.deviceId == comparison.deviceId
+            }.forEach { put(it.toJson()) }
+        })
+        root.put("reminders", JSONArray().apply {
+            database.retestReminderDao().getAll().filter { reminder ->
+                reminder.deviceId in deviceById && sessionById[reminder.inspectionId]?.deviceId == reminder.deviceId
+            }.forEach { put(it.toJson()) }
+        })
         root.toString(2)
     }
 
