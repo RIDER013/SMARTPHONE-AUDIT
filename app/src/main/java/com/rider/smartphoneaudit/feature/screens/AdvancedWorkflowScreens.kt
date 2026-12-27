@@ -107,7 +107,7 @@ fun DevicePassportWorkflowScreen(db: AuditDatabase, context: Context, navigate: 
             Button(onClick = {
                 reference = UUID.randomUUID().toString()
                 val passedCount = records.count { it.status in setOf("MEASURED", "GUIDED", "PASS") }
-                val failedCount = records.count { it.status == "FAIL" }
+                val failedCount = records.count { it.status in setOf("FAIL", "FAILED", "CRITICAL") }
                 qrPayload = buildString {
                     append("SMARTPHONE AUDIT")
                     append("\nDate: ").append(DateFormat.getDateInstance().format(Date(session.createdAt)))
@@ -185,12 +185,16 @@ private fun passportTestName(context: Context, record: AuditTestRecordEntity): S
     else -> record.testName
 }
 
-private fun passportStatus(context: Context, status: String) = when (status) {
+private fun passportStatus(context: Context, status: String) = when (status.uppercase()) {
+    "PASS" -> context.getString(R.string.pdf_report_passed)
+    "FAIL", "FAILED", "CRITICAL" -> context.getString(R.string.pdf_report_failed)
+    "SKIPPED" -> context.getString(R.string.pdf_report_skipped)
     "MEASURED" -> context.getString(R.string.pdf_report_measured)
     "GUIDED" -> context.getString(R.string.pdf_report_guided)
     "INCONCLUSIVE" -> context.getString(R.string.pdf_report_inconclusive)
     "UNAVAILABLE" -> context.getString(R.string.pdf_report_unavailable)
-    else -> context.getString(R.string.pdf_report_not_tested)
+    "NOT_TESTED" -> context.getString(R.string.pdf_report_not_tested)
+    else -> context.getString(R.string.pdf_report_inconclusive)
 }
 
 private fun makePassportQr(payload: String): Bitmap? = runCatching {
