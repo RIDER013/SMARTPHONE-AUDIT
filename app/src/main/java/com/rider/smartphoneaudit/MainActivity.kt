@@ -16,6 +16,7 @@ import com.rider.smartphoneaudit.core.data.AppSettings
 import com.rider.smartphoneaudit.core.data.SettingsRepository
 import com.rider.smartphoneaudit.feature.screens.AssistantKeyEvents
 import com.rider.smartphoneaudit.ui.theme.SmartphoneAuditTheme
+import kotlinx.coroutines.flow.map
 
 class MainActivity : AppCompatActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -38,25 +39,31 @@ class MainActivity : AppCompatActivity() {
         val app = application as SmartphoneAuditApp
         setContent {
             val settingsRepository = remember { SettingsRepository(applicationContext) }
-            val settings by settingsRepository.settings.collectAsState(initial = AppSettings())
+            // Do not apply the default locale before DataStore has emitted the saved preference.
+            val settingsFlow = remember(settingsRepository) {
+                settingsRepository.settings.map { it as AppSettings? }
+            }
+            val settings by settingsFlow.collectAsState(initial = null)
             val screens = remember { createModuleScreenRegistry(app.database, settingsRepository, applicationContext) }
 
-            LaunchedEffect(settings.language) {
-                val languageTag = when (settings.language) {
-                    "ENGLISH" -> "en"
-                    "HINDI" -> "hi"
-                    "MARATHI" -> "mr"
-                    else -> ""
+            settings?.let { loadedSettings ->
+                LaunchedEffect(loadedSettings.language) {
+                    val languageTag = when (loadedSettings.language) {
+                        "ENGLISH" -> "en"
+                        "HINDI" -> "hi"
+                        "MARATHI" -> "mr"
+                        else -> ""
+                    }
+                    val requested = if (languageTag.isBlank()) LocaleListCompat.getEmptyLocaleList()
+                        else LocaleListCompat.forLanguageTags(languageTag)
+                    if (AppCompatDelegate.getApplicationLocales().toLanguageTags() != requested.toLanguageTags()) {
+                        AppCompatDelegate.setApplicationLocales(requested)
+                    }
                 }
-                val requested = if (languageTag.isBlank()) LocaleListCompat.getEmptyLocaleList()
-                    else LocaleListCompat.forLanguageTags(languageTag)
-                if (AppCompatDelegate.getApplicationLocales().toLanguageTags() != requested.toLanguageTags()) {
-                    AppCompatDelegate.setApplicationLocales(requested)
-                }
-            }
 
-            SmartphoneAuditTheme(themeMode = settings.theme) {
-                AppNavGraph(screens = screens, settingsRepository = settingsRepository, database = app.database)
+                SmartphoneAuditTheme(themeMode = loadedSettings.theme) {
+                    AppNavGraph(screens = screens, settingsRepository = settingsRepository, database = app.database)
+                }
             }
         }
     }
