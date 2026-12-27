@@ -286,6 +286,7 @@ private fun DisplayUniformityDialog(onClose: () -> Unit) {
     val labels = listOf("BLACK", "WHITE", "RED", "GREEN", "BLUE")
     var index by remember { mutableIntStateOf(0) }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        ImmersiveHomeDialogSystemUi()
         Box(Modifier.fillMaxSize().background(colours[index]).clickable { index = (index + 1) % colours.size }) {
             Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp).background(Color.Black.copy(alpha = 0.78f), RoundedCornerShape(2.dp)).padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(labels[index], color = Color.White, style = MaterialTheme.typography.labelLarge)
@@ -293,6 +294,22 @@ private fun DisplayUniformityDialog(onClose: () -> Unit) {
                 Text("Exit", color = Color.Black, modifier = Modifier.background(Color.White, RoundedCornerShape(2.dp)).clickable { onClose() }.padding(horizontal = 12.dp, vertical = 5.dp), fontWeight = FontWeight.Bold)
             }
         }
+    }
+}
+
+@Composable
+private fun ImmersiveHomeDialogSystemUi() {
+    val dialogView = LocalView.current
+    val dialogWindow = (dialogView.parent as? DialogWindowProvider)?.window
+    val oldSystemUi = dialogWindow?.decorView?.systemUiVisibility ?: 0
+    SideEffect {
+        dialogWindow?.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+        dialogWindow?.decorView?.systemUiVisibility =
+            View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+    }
+    DisposableEffect(dialogWindow) {
+        onDispose { dialogWindow?.decorView?.systemUiVisibility = oldSystemUi }
     }
 }
 
