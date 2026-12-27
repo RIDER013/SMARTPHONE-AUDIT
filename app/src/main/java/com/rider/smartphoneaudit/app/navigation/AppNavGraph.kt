@@ -284,7 +284,7 @@ private fun AuditHomeScreen(database: AuditDatabase, navigate: (String) -> Unit)
                     if (sessionRecords.isEmpty()) Text(stringResource(R.string.history_no_results), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     else sessionRecords.forEach { record ->
                         val label = when (record.status) {
-                            "PASS", "MEASURED", "GUIDED" -> stringResource(R.string.assistant_passed_label)
+                            "PASS", "MEASURED", "GUIDED" -> stringResource(R.string.assistant_passed_recorded)
                             "FAIL" -> stringResource(R.string.assistant_failed_label)
                             "SKIPPED" -> stringResource(R.string.assistant_skipped_label)
                             "UNAVAILABLE" -> stringResource(R.string.assistant_unavailable_label)
