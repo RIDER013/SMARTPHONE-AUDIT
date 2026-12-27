@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Verify Square AI Bot removal
         run: |
-          if git grep -n -i -E 'SquareAiBotWidget|square_ai_bot|Square AI Bot|square_ai_bot.html' -- .; then
+          if git grep -n -i -E 'SquareAiBotWidget|square_ai_bot|Square AI Bot|square_ai_bot.html' -- . ':(exclude).github/workflows/android-ci.yml'; then
             echo 'Removed Square AI Bot references were found.'
             exit 1
           fi
