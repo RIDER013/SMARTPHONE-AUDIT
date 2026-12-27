@@ -676,10 +676,14 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
                     try {
                         if (current.id == "audio.earpiece") {
                             audio.mode = AudioManager.MODE_IN_COMMUNICATION
-                            if (Build.VERSION.SDK_INT >= 31) {
+                            val routedToReceiver = if (Build.VERSION.SDK_INT >= 31) {
                                 val receiver = audio.availableCommunicationDevices.firstOrNull { it.type == android.media.AudioDeviceInfo.TYPE_BUILTIN_EARPIECE }
-                                if (receiver != null) audio.setCommunicationDevice(receiver)
-                            } else @Suppress("DEPRECATION") run { audio.isSpeakerphoneOn = false }
+                                receiver?.let { audio.setCommunicationDevice(it) } == true
+                            } else false
+                            if (!routedToReceiver) {
+                                @Suppress("DEPRECATION")
+                                run { audio.isSpeakerphoneOn = false }
+                            }
                         }
                         val tone = ToneGenerator(if (current.id == "audio.earpiece") AudioManager.STREAM_VOICE_CALL else AudioManager.STREAM_MUSIC, 85)
                         tone.startTone(ToneGenerator.TONE_PROP_BEEP, 900)
