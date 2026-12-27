@@ -653,7 +653,5 @@
     <string name="assistant_unavailable_label">उपलब्ध नहीं</string>
     <string name="assistant_inconclusive_label">अनिर्णायक</string>
     <string name="assistant_not_tested_label">जांच नहीं हुई</string>
-    <string name="assistant_yes_pass">हां · पास</string>
-    <string name="assistant_no_fail">नहीं · असफल</string>
     <string name="assistant_step_counter">%1$s · चरण %2$d में से %3$d</string>
 </resources>
