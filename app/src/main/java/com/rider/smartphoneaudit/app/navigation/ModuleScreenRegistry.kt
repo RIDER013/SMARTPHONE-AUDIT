@@ -31,7 +31,6 @@ fun createModuleScreenRegistry(
     settingsRepository: SettingsRepository,
     context: Context
 ): Map<String, ModuleScreen> = mapOf(
-    AppDestination.DASHBOARD.route to { navigate -> DashboardScreen(database, navigate) },
     AppDestination.CORE_ENGINES.route to { navigate -> CoreEnginesScreen(database, navigate) },
     AppDestination.HARDWARE_INSPECTION.route to { navigate -> HardwareInspectionScreen(database, context, navigate) },
     AppDestination.SMART_INTELLIGENCE.route to { navigate -> SmartIntelligenceScreen(database, navigate) },
