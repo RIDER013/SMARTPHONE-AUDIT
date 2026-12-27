@@ -777,7 +777,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
             }
             OutlinedButton(onClick = { devicePickerExpanded = true }, modifier = Modifier.fillMaxWidth()) {
                 val selected = availableDevices.firstOrNull { it.id == selectedDeviceId }
-                Text(selected?.let { "Selected device: ${it.label.ifBlank { it.manufacturer + " " + it.model }}" } ?: stringResource(R.string.assistant_this_phone))
+                Text(selected?.let { stringResource(R.string.assistant_selected_device, it.label.ifBlank { it.manufacturer + " " + it.model }) } ?: stringResource(R.string.assistant_this_phone))
             }
             DropdownMenu(expanded = devicePickerExpanded, onDismissRequest = { devicePickerExpanded = false }) {
                 DropdownMenuItem(text = { Text(stringResource(R.string.assistant_this_phone)) }, onClick = { selectedDeviceId = null; devicePickerExpanded = false })

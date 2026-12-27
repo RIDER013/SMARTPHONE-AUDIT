@@ -18,7 +18,7 @@
     <string name="open_device_passport">डिवाइस पासपोर्ट खोलें</string>
     <string name="recent_inspections">हाल की जांच</string>
     <string name="settings_title">सेटिंग्स और गुणवत्ता समीक्षा</string>
-    <string name="settings_subtitle">गोपनीयता, ऑफलाइन प्राथमिकताएं, सुलभ डिस्प्ले और रिलीज़ जांच सूची।</string>
+    <string name="settings_subtitle">भाषा, दिखावट, प्रतिक्रिया और स्थानीय डेटा प्रबंधित करें।</string>
     <string name="language">भाषा</string>
     <string name="language_system">सिस्टम</string>
     <string name="language_english">अंग्रेज़ी</string>

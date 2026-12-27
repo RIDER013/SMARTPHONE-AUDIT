@@ -1,8 +1,17 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
+}
+
+val releaseSigningPropertiesFile = rootProject.file("keystore.properties")
+val releaseSigningProperties = Properties().apply {
+    if (releaseSigningPropertiesFile.exists()) {
+        releaseSigningPropertiesFile.inputStream().use { input -> load(input) }
+    }
 }
 
 android {
@@ -18,8 +27,22 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        create("release") {
+            if (releaseSigningPropertiesFile.exists()) {
+                storeFile = rootProject.file(requireNotNull(releaseSigningProperties.getProperty("storeFile")) { "keystore.properties must define storeFile" })
+                storePassword = requireNotNull(releaseSigningProperties.getProperty("storePassword")) { "keystore.properties must define storePassword" }
+                keyAlias = requireNotNull(releaseSigningProperties.getProperty("keyAlias")) { "keystore.properties must define keyAlias" }
+                keyPassword = requireNotNull(releaseSigningProperties.getProperty("keyPassword")) { "keystore.properties must define keyPassword" }
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (releaseSigningPropertiesFile.exists()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
