@@ -70,6 +70,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.room.withTransaction
+import com.rider.smartphoneaudit.R
 import com.rider.smartphoneaudit.core.data.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.CancellationException
@@ -110,7 +111,7 @@ private fun buildAssistantPlan(context: Context) = listOf(
     AssistantStep("sensor.light", context.getString(R.string.assistant_light_title), context.getString(R.string.assistant_group_c), AssistantKind.SENSOR, context.getString(R.string.assistant_light_instruction)),
     AssistantStep("charger.connect", context.getString(R.string.assistant_charger_title), context.getString(R.string.assistant_group_c), AssistantKind.CHARGER, context.getString(R.string.assistant_charger_instruction)),
     AssistantStep("display.colors", context.getString(R.string.assistant_screen_colours_title), context.getString(R.string.assistant_group_d), AssistantKind.DISPLAY, context.getString(R.string.assistant_screen_colours_instruction)),
-    AssistantStep("power.lock", "Power button lock and unlock", "D · Visual check", AssistantKind.POWER, "Press the physical power button to lock the phone, then unlock it and return here.")
+    AssistantStep("power.lock", context.getString(R.string.assistant_power_lock_title), context.getString(R.string.assistant_group_d), AssistantKind.POWER, context.getString(R.string.assistant_power_lock_instruction))
 )
 
 private fun assistantSensorType(id: String): Int = when (id) {
