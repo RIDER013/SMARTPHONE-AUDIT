@@ -957,6 +957,16 @@ private fun shouldShowRequestPermissionRationale(context: Context, permission: S
     return false
 }
 
+private fun assistantPdfStatus(status: String): String = when (status.uppercase()) {
+    "PASS", "MEASURED", "GUIDED" -> "Passed / recorded"
+    "FAIL", "FAILED", "CRITICAL" -> "Failed"
+    "SKIPPED" -> "Skipped"
+    "UNAVAILABLE" -> "Unavailable"
+    "INCONCLUSIVE" -> "Inconclusive"
+    "NOT_TESTED" -> "Not tested"
+    else -> "Inconclusive"
+}
+
 private suspend fun createAssistantPdf(context: Context, db: AuditDatabase, session: InspectionSessionEntity, records: List<AuditTestRecordEntity>) {
     runCatching {
         val directory = File(context.filesDir, "reports").apply { mkdirs() }
@@ -987,7 +997,7 @@ private suspend fun createAssistantPdf(context: Context, db: AuditDatabase, sess
         line("Unavailable: ${records.count { it.status == "UNAVAILABLE" }}  Inconclusive: ${records.count { it.status == "INCONCLUSIVE" }}")
         line("")
         records.forEach { record ->
-            line("${record.testName} — ${record.status}")
+            line("${record.testName} — ${assistantPdfStatus(record.status)}")
             if (record.details.isNotBlank()) line(record.details)
         }
         line("")
