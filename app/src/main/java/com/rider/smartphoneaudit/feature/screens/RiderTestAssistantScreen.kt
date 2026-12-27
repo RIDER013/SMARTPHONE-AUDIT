@@ -178,7 +178,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
                     inspectionId = active.id,
                     testId = current.id,
                     testName = current.title,
-                    category = current.group.substringBefore(" ·"),
+                    category = current.id.substringBefore(".").uppercase(),
                     status = status,
                     measuredValue = value,
                     unit = unit,
@@ -505,6 +505,16 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
                 }
             }
             else -> Unit
+        }
+    }
+
+    LaunchedEffect(step?.id, paused, retrySignal, appInForeground, showMultiTouchTest) {
+        if (step?.kind == AssistantKind.MULTITOUCH && showMultiTouchTest && !paused && appInForeground) {
+            delay(20000)
+            if (!multiTouchDetected && session?.assistantIndex == index) {
+                showMultiTouchTest = false
+                advance("INCONCLUSIVE", "Two simultaneous touch pointers were not detected during the observation window.")
+            }
         }
     }
 
