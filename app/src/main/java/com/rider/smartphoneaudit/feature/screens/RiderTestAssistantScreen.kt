@@ -54,11 +54,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.hapticfeedback.LocalHapticFeedback
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import android.view.HapticFeedbackConstants
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
@@ -121,7 +121,7 @@ private fun assistantSensorType(id: String): Int = when (id) {
 fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     val settings by remember { SettingsRepository(context) }.settings.collectAsState(initial = AppSettings())
-    val feedbackView = LocalView.current
+    val hapticFeedback = LocalHapticFeedback.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var session by remember { mutableStateOf<InspectionSessionEntity?>(null) }
     var resumable by remember { mutableStateOf<InspectionSessionEntity?>(null) }
@@ -189,10 +189,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
             db.inspectionDao().update(updated)
             session = updated
         }
-        if (settings.hapticsEnabled) {
-            val feedback = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.KEYBOARD_TAP
-            feedbackView.performHapticFeedback(feedback)
-        }
+        if (settings.hapticsEnabled) hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
         if (settings.soundEnabled) {
             runCatching { (context.getSystemService(Context.AUDIO_SERVICE) as AudioManager).playSoundEffect(AudioManager.FX_KEY_CLICK) }
         }
