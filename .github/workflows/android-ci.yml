@@ -45,6 +45,28 @@ jobs:
           printf '%s\n' "$BADGING" | grep -F "package: name='com.rider.smartphoneaudit'"
           printf '%s\n' "$BADGING" | grep -F "sdkVersion:'24'"
           printf '%s\n' "$BADGING" | grep -F "targetSdkVersion:'36'"
+      - name: Install and launch release and debug APKs on Android emulator
+        uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          script: |
+            set -euo pipefail
+            RELEASE_APK="app/build/outputs/apk/release/app-release.apk"
+            DEBUG_APK="app/build/outputs/apk/debug/app-debug.apk"
+            PACKAGE="com.rider.smartphoneaudit"
+            adb install "$RELEASE_APK"
+            adb shell am start -W -n "$PACKAGE/.MainActivity"
+            sleep 3
+            adb shell pidof "$PACKAGE"
+            adb uninstall "$PACKAGE"
+            adb install "$DEBUG_APK"
+            adb shell am start -W -n "$PACKAGE/.MainActivity"
+            sleep 3
+            adb shell pidof "$PACKAGE"
+            adb uninstall "$PACKAGE"
       - name: Package marketplace source ZIP
         run: git archive --format=zip --output=phone-auditor-r-source.zip HEAD
       - name: Upload marketplace source ZIP
