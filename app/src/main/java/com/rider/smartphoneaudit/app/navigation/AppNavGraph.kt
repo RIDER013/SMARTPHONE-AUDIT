@@ -377,3 +377,41 @@ private fun TouchGridDialog(onClose: () -> Unit) {
         }
     }
 }
+
+@Composable
+private fun ShortcutTestScreen(testId: String) {
+    val context = LocalContext.current
+    var openDialog by remember { mutableStateOf(true) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(
+            when (testId) {
+                "display" -> "Display colour test"
+                "touch" -> "Touch Grid (30)"
+                "camera" -> "Camera diagnostics"
+                "audio" -> "Audio and microphone diagnostics"
+                "sensors" -> "Sensors and battery diagnostics"
+                else -> "Connectivity diagnostics"
+            },
+            style = MaterialTheme.typography.headlineSmall
+        )
+        when (testId) {
+            "camera" -> CameraMicrophoneDiagnostics(context, "camera")
+            "audio" -> {
+                AdditionalHardwareDiagnostics(context)
+                CameraMicrophoneDiagnostics(context, "audio")
+            }
+            "sensors" -> {
+                BatteryChargingDiagnostics(context)
+                AdditionalHardwareDiagnostics(context)
+            }
+            "connectivity" -> ConnectivityDiagnostics(context)
+            "display" -> {
+                Text("Full-screen black, white, red, green and blue display check.")
+                Button(onClick = { openDialog = true }) { Text("Start display test") }
+            }
+            "touch" -> AdvancedTouchDiagnostics()
+            else -> Text("Select a test from the Audit home screen.")
+        }
+    }
+    if (openDialog && testId == "display") DisplayUniformityDialog { openDialog = false }
+}
