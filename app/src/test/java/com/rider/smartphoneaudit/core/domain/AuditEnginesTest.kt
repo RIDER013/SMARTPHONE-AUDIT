@@ -146,4 +146,36 @@ class AuditEnginesTest {
         assertEquals(IssueSeverity.ATTENTION, SmartIntelligenceEngine.analyze(record).severity)
     }
 
+
+    @Test fun assistantPassFailAndSkippedStatusesAreClassifiedSeparately() {
+        assertEquals(IssueSeverity.INFORMATIONAL, ResultClassificationEngine.severity(TestStatus.PASS))
+        assertEquals(IssueSeverity.CRITICAL, ResultClassificationEngine.severity(TestStatus.FAIL))
+        assertEquals(IssueSeverity.ATTENTION, ResultClassificationEngine.severity(TestStatus.SKIPPED))
+        assertFalse(TestReliabilityEngine.assess(TestStatus.SKIPPED, "RIDER_TEST_ASSISTANT", 0f).accepted)
+    }
+
+    @Test fun comparisonDoesNotTreatSkippedAsHardwareFailure() {
+        val before = listOf(AuditTestRecordEntity(inspectionId = 1, testId = "camera", testName = "Camera", category = "CAMERA", status = "PASS"))
+        val after = listOf(AuditTestRecordEntity(inspectionId = 2, testId = "camera", testName = "Camera", category = "CAMERA", status = "SKIPPED"))
+        val result = InspectionComparisonEngine.compare(before, after).single()
+        assertEquals(ComparisonOutcome.STATUS_CHANGED, result.outcome)
+        assertFalse(result.summary.contains("worsened"))
+    }
+
+    @Test fun smartIntelligenceExplainsSkippedWithoutCallingItFailed() {
+        val record = AuditTestRecordEntity(inspectionId = 1, testId = "microphone", testName = "Microphone", category = "AUDIO", status = "SKIPPED")
+        val finding = SmartIntelligenceEngine.analyze(record)
+        assertEquals(IssueSeverity.ATTENTION, finding.severity)
+        assertEquals(0f, finding.confidence)
+        assertTrue(finding.explanation.contains("no hardware failure"))
+    }
+
+    @Test fun smartIntelligenceTreatsAssistantFailureAsCritical() {
+        val record = AuditTestRecordEntity(inspectionId = 1, testId = "display", testName = "Display", category = "DISPLAY", status = "FAIL")
+        val finding = SmartIntelligenceEngine.analyze(record)
+        assertEquals(IssueSeverity.CRITICAL, finding.severity)
+        assertEquals(SmartRecommendation.PROFESSIONAL_REVIEW, finding.recommendation)
+    }
+
+
 }
