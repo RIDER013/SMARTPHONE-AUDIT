@@ -14,6 +14,7 @@ import android.os.StatFs
 import android.hardware.Sensor
 import android.hardware.SensorManager
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -25,6 +26,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -42,6 +44,18 @@ import kotlinx.coroutines.launch
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
+
+@Composable
+private fun InspectionSection(title: String, expanded: Boolean, onToggle: () -> Unit, content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(if (expanded) "−" else "+", style = MaterialTheme.typography.titleLarge)
+        }
+        if (expanded) content()
+        HorizontalDivider()
+    }
+}
 
 @Composable
 private fun AuditPage(title: String, subtitle: String, navigate: (String) -> Unit, content: @Composable ColumnScope.() -> Unit) {
@@ -77,13 +91,16 @@ fun HardwareInspectionScreen(db: AuditDatabase, context: Context, navigate: (Str
     val scope = rememberCoroutineScope()
     val diagnostics: DeviceDiagnosticsViewModel = viewModel(factory = viewModelFactory { initializer { DeviceDiagnosticsViewModel(context.applicationContext as Application) } })
     val diagnosticsState by diagnostics.state.collectAsStateWithLifecycle()
-    val settings by remember { SettingsRepository(context).settings }.collectAsState(initial = AppSettings())
+    val settingsFlow = remember(context) { SettingsRepository(context).settings }
+    val settings by settingsFlow.collectAsState(initial = AppSettings())
     val feedbackView = LocalView.current
     var message by remember { mutableStateOf(context.getString(R.string.inspection_not_started)) }
     var running by remember { mutableStateOf(false) }
-    val availableDevices by db.deviceDao().observeAll().collectAsState(initial = emptyList())
+    val availableDevicesFlow = remember(db) { db.deviceDao().observeAll() }
+    val availableDevices by availableDevicesFlow.collectAsState(initial = emptyList())
     var selectedRepairDeviceId by remember { mutableStateOf<Long?>(null) }
     var devicePickerExpanded by remember { mutableStateOf(false) }
+    var expandedSection by remember { mutableStateOf<String?>( "battery" ) }
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -95,13 +112,33 @@ fun HardwareInspectionScreen(db: AuditDatabase, context: Context, navigate: (Str
                 Text(stringResource(R.string.hardware_subtitle), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        item(key = "battery_diagnostics") { BatteryChargingDiagnostics(context) }
-        item(key = "additional_hardware_diagnostics") { AdditionalHardwareDiagnostics(context) }
-        item(key = "connectivity_diagnostics") { ConnectivityDiagnostics(context) }
+        item(key = "battery_diagnostics") {
+            InspectionSection(stringResource(R.string.inspection_section_battery), expandedSection == "battery", {
+                expandedSection = if (expandedSection == "battery") null else "battery"
+            }) { BatteryChargingDiagnostics(context) }
+        }
+        item(key = "additional_hardware_diagnostics") {
+            InspectionSection(stringResource(R.string.inspection_section_hardware), expandedSection == "hardware", {
+                expandedSection = if (expandedSection == "hardware") null else "hardware"
+            }) { AdditionalHardwareDiagnostics(context) }
+        }
+        item(key = "connectivity_diagnostics") {
+            InspectionSection(stringResource(R.string.inspection_section_connectivity), expandedSection == "connectivity", {
+                expandedSection = if (expandedSection == "connectivity") null else "connectivity"
+            }) { ConnectivityDiagnostics(context) }
+        }
         item(key = "automated_checks") { AuditCard(stringResource(R.string.automated_checks), stringResource(R.string.automated_checks_body)) }
         item(key = "guided_checks") { AuditCard(stringResource(R.string.guided_checks), stringResource(R.string.guided_checks_body)) }
-        item(key = "camera_microphone_diagnostics") { CameraMicrophoneDiagnostics(context) }
-        item(key = "touch_diagnostics") { AdvancedTouchDiagnostics() }
+        item(key = "camera_microphone_diagnostics") {
+            InspectionSection(stringResource(R.string.inspection_section_camera_mic), expandedSection == "camera_mic", {
+                expandedSection = if (expandedSection == "camera_mic") null else "camera_mic"
+            }) { CameraMicrophoneDiagnostics(context) }
+        }
+        item(key = "touch_diagnostics") {
+            InspectionSection(stringResource(R.string.inspection_section_touch), expandedSection == "touch", {
+                expandedSection = if (expandedSection == "touch") null else "touch"
+            }) { AdvancedTouchDiagnostics() }
+        }
         item(key = "inspection_device_picker") {
         OutlinedButton(onClick = { devicePickerExpanded = true }, modifier = Modifier.fillMaxWidth()) {
             val selectedDevice = availableDevices.firstOrNull { it.id == selectedRepairDeviceId }
@@ -220,9 +257,11 @@ fun HardwareInspectionScreen(db: AuditDatabase, context: Context, navigate: (Str
 
 @Composable
 fun SmartIntelligenceScreen(db: AuditDatabase, navigate: (String) -> Unit) {
-    val sessions by db.inspectionDao().observeAll().collectAsState(initial = emptyList())
+    val sessionsFlow = remember(db) { db.inspectionDao().observeAll() }
+    val sessions by sessionsFlow.collectAsState(initial = emptyList())
     var selected by remember { mutableLongStateOf(0L) }
-    val results by db.auditTestRecordDao().observeForInspection(selected).collectAsState(initial = emptyList())
+    val resultsFlow = remember(db, selected) { db.auditTestRecordDao().observeForInspection(selected) }
+    val results by resultsFlow.collectAsState(initial = emptyList())
     AuditPage(stringResource(R.string.intelligence_title), stringResource(R.string.intelligence_subtitle), navigate) {
         if (sessions.isEmpty()) Text(stringResource(R.string.run_inspection_for_insights))
         sessions.forEach { session ->
@@ -279,7 +318,8 @@ fun RepairShopScreen(db: AuditDatabase, context: Context, navigate: (String) -> 
 
 @Composable
 fun SettingsQualityScreen(db: AuditDatabase, repository: SettingsRepository, context: Context, navigate: (String) -> Unit) {
-    val settings by repository.settings.collectAsState(initial = AppSettings())
+    val settingsFlow = remember(repository) { repository.settings }
+    val settings by settingsFlow.collectAsState(initial = AppSettings())
     val scope = rememberCoroutineScope()
     AuditPage(stringResource(R.string.settings_title), stringResource(R.string.settings_subtitle), navigate) {
         Text(stringResource(R.string.language), style = MaterialTheme.typography.titleMedium)

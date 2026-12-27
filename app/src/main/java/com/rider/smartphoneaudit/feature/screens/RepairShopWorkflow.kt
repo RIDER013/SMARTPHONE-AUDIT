@@ -44,11 +44,16 @@ private fun repairResultStatusLabel(status: String): String = when (status.upper
 @Composable
 fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (String) -> Unit) {
     val scope = rememberCoroutineScope()
-    val customers by db.customerDao().observeAll().collectAsState(initial = emptyList())
-    val allDevices by db.deviceDao().observeAll().collectAsState(initial = emptyList())
-    val allSessions by db.inspectionDao().observeAll().collectAsState(initial = emptyList())
-    val repairs by db.repairRecordDao().observeAll().collectAsState(initial = emptyList())
-    val notes by db.technicianNoteDao().observeAll().collectAsState(initial = emptyList())
+    val customersFlow = remember(db) { db.customerDao().observeAll() }
+    val allDevicesFlow = remember(db) { db.deviceDao().observeAll() }
+    val allSessionsFlow = remember(db) { db.inspectionDao().observeAll() }
+    val repairsFlow = remember(db) { db.repairRecordDao().observeAll() }
+    val notesFlow = remember(db) { db.technicianNoteDao().observeAll() }
+    val customers by customersFlow.collectAsState(initial = emptyList())
+    val allDevices by allDevicesFlow.collectAsState(initial = emptyList())
+    val allSessions by allSessionsFlow.collectAsState(initial = emptyList())
+    val repairs by repairsFlow.collectAsState(initial = emptyList())
+    val notes by notesFlow.collectAsState(initial = emptyList())
 
     var customerName by remember { mutableStateOf("") }
     var customerPhone by remember { mutableStateOf("") }

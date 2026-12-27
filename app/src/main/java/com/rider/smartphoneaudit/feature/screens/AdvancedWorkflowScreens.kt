@@ -78,9 +78,12 @@ private fun WorkflowCard(title: String, body: String, actions: (@Composable Colu
 
 @Composable
 fun DevicePassportWorkflowScreen(db: AuditDatabase, context: Context, navigate: (String) -> Unit) {
-    val sessions by db.inspectionDao().observeAll().collectAsState(initial = emptyList())
-    val devices by db.deviceDao().observeAll().collectAsState(initial = emptyList())
-    val history by db.reportRecordDao().observeAll().collectAsState(initial = emptyList())
+    val sessionsFlow = remember(db) { db.inspectionDao().observeAll() }
+    val devicesFlow = remember(db) { db.deviceDao().observeAll() }
+    val historyFlow = remember(db) { db.reportRecordDao().observeAll() }
+    val sessions by sessionsFlow.collectAsState(initial = emptyList())
+    val devices by devicesFlow.collectAsState(initial = emptyList())
+    val history by historyFlow.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     var selectedId by remember { mutableLongStateOf(0L) }
     var includeIds by remember { mutableStateOf(false) }
@@ -93,7 +96,8 @@ fun DevicePassportWorkflowScreen(db: AuditDatabase, context: Context, navigate: 
     var message by remember { mutableStateOf(context.getString(R.string.passport_choose_session)) }
     val session = sessions.firstOrNull { it.id == selectedId }
     val device = devices.firstOrNull { it.id == session?.deviceId }
-    val records by db.auditTestRecordDao().observeForInspection(selectedId).collectAsState(initial = emptyList())
+    val recordsFlow = remember(db, selectedId) { db.auditTestRecordDao().observeForInspection(selectedId) }
+    val records by recordsFlow.collectAsState(initial = emptyList())
 
     WorkflowPage(stringResource(R.string.passport_title), stringResource(R.string.passport_subtitle), navigate) {
         Text(stringResource(R.string.passport_choose_session))
@@ -284,10 +288,14 @@ private fun renderPassportPdf(
 @Composable
 fun RepairIntelligenceWorkflowScreen(db: AuditDatabase, navigate: (String) -> Unit) {
     val context = LocalContext.current
-    val sessions by db.inspectionDao().observeAll().collectAsState(initial = emptyList())
-    val comparisons by db.comparisonRecordDao().observeAll().collectAsState(initial = emptyList())
-    val allTestRecords by db.auditTestRecordDao().observeAll().collectAsState(initial = emptyList())
-    val reminders by db.retestReminderDao().observeAll().collectAsState(initial = emptyList())
+    val sessionsFlow = remember(db) { db.inspectionDao().observeAll() }
+    val comparisonsFlow = remember(db) { db.comparisonRecordDao().observeAll() }
+    val allTestRecordsFlow = remember(db) { db.auditTestRecordDao().observeAll() }
+    val remindersFlow = remember(db) { db.retestReminderDao().observeAll() }
+    val sessions by sessionsFlow.collectAsState(initial = emptyList())
+    val comparisons by comparisonsFlow.collectAsState(initial = emptyList())
+    val allTestRecords by allTestRecordsFlow.collectAsState(initial = emptyList())
+    val reminders by remindersFlow.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     var beforeId by remember { mutableLongStateOf(0L) }
     var afterId by remember { mutableLongStateOf(0L) }

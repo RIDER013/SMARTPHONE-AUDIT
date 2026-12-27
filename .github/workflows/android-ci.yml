@@ -26,6 +26,8 @@ jobs:
         run: ./gradlew --no-daemon :app:assembleDebug
       - name: Assemble minified release APK
         run: ./gradlew --no-daemon :app:assembleRelease
+      - name: Assemble minified preview APK
+        run: ./gradlew --no-daemon :app:assemblePreview
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
@@ -36,3 +38,8 @@ jobs:
         with:
           name: smartphone-audit-release
           path: app/build/outputs/apk/release/*.apk
+      - name: Upload minified preview APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: smartphone-audit-preview
+          path: app/build/outputs/apk/preview/*.apk
