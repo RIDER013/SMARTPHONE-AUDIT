@@ -330,7 +330,10 @@ private fun ShortcutTestScreen(testId: String) {
         )
         when (testId) {
             "camera" -> CameraMicrophoneDiagnostics(context, "camera")
-            "audio" -> CameraMicrophoneDiagnostics(context, "audio")
+            "audio" -> {
+                AdditionalHardwareDiagnostics(context)
+                CameraMicrophoneDiagnostics(context, "audio")
+            }
             "sensors" -> {
                 BatteryChargingDiagnostics(context)
                 AdditionalHardwareDiagnostics(context)
