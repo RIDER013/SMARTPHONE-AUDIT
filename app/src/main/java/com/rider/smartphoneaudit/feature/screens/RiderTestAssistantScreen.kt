@@ -126,6 +126,9 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
     val scope = rememberCoroutineScope()
     val settings by remember { SettingsRepository(context) }.settings.collectAsState(initial = AppSettings())
     val feedbackView = LocalView.current
+    DisposableEffect(Unit) {
+        onDispose { AssistantKeyEvents.volumeCaptureEnabled = false }
+    }
     val lifecycleOwner = LocalLifecycleOwner.current
     var appInForeground by remember { mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }
     DisposableEffect(lifecycleOwner) {
