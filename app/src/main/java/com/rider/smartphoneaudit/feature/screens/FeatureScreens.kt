@@ -15,6 +15,11 @@ import android.hardware.Sensor
 import android.hardware.SensorManager
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import android.app.Application
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -70,6 +75,8 @@ fun CoreEnginesScreen(db: AuditDatabase, navigate: (String) -> Unit) {
 @Composable
 fun HardwareInspectionScreen(db: AuditDatabase, context: Context, navigate: (String) -> Unit) {
     val scope = rememberCoroutineScope()
+    val diagnostics: DeviceDiagnosticsViewModel = viewModel(factory = viewModelFactory { initializer { DeviceDiagnosticsViewModel(context.applicationContext as Application) } })
+    val diagnosticsState by diagnostics.state.collectAsStateWithLifecycle()
     val settings by remember { SettingsRepository(context).settings }.collectAsState(initial = AppSettings())
     val feedbackView = LocalView.current
     var message by remember { mutableStateOf(context.getString(R.string.inspection_not_started)) }
@@ -115,7 +122,7 @@ fun HardwareInspectionScreen(db: AuditDatabase, context: Context, navigate: (Str
         }
         item(key = "run_available_checks") {
         Button(
-            enabled = !running,
+            enabled = !running && diagnosticsState.refreshedAt > 0L,
             onClick = {
                 scope.launch {
                     running = true
@@ -148,9 +155,8 @@ fun HardwareInspectionScreen(db: AuditDatabase, context: Context, navigate: (Str
                         val inspectionId = db.inspectionDao().insert(
                             InspectionSessionEntity(deviceId = deviceId, title = context.getString(R.string.device_inspection_title, DateFormat.getDateTimeInstance().format(Date())))
                         )
-                        val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-                        val level = battery?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
-                        val scale = battery?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+                        val level = diagnosticsState.batteryLevel
+                        val scale = diagnosticsState.batteryScale
                         val percent = if (level >= 0 && scale > 0) level * 100.0 / scale else null
                         db.auditTestRecordDao().insert(AuditTestRecordEntity(
                             inspectionId = inspectionId, testId = "battery.charge", testName = context.getString(R.string.test_battery_charge),
@@ -167,10 +173,10 @@ fun HardwareInspectionScreen(db: AuditDatabase, context: Context, navigate: (Str
                             category = "STORAGE", status = "MEASURED", measuredValue = free, unit = "GB free",
                             details = context.getString(R.string.storage_available_of, "%.2f".format(total)), evidenceSource = "StatFs"
                         ))
-                        val sm = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
                         val sensorTypes = listOf(Sensor.TYPE_ACCELEROMETER, Sensor.TYPE_GYROSCOPE, Sensor.TYPE_MAGNETIC_FIELD, Sensor.TYPE_PROXIMITY, Sensor.TYPE_LIGHT)
+                        val availableSensorTypes = diagnosticsState.sensors.map { it.type }.toSet()
                         sensorTypes.forEach { type ->
-                            val sensor = sm.getDefaultSensor(type)
+                            val sensorPresent = type in availableSensorTypes
                             val name = when (type) {
                                 Sensor.TYPE_ACCELEROMETER -> context.getString(R.string.sensor_accelerometer)
                                 Sensor.TYPE_GYROSCOPE -> context.getString(R.string.sensor_gyroscope)
@@ -180,8 +186,8 @@ fun HardwareInspectionScreen(db: AuditDatabase, context: Context, navigate: (Str
                             }
                             db.auditTestRecordDao().insert(AuditTestRecordEntity(
                                 inspectionId = inspectionId, testId = "sensor.$type", testName = name,
-                                category = "SENSORS", status = if (sensor != null) "MEASURED" else "UNAVAILABLE",
-                                details = context.getString(if (sensor != null) R.string.sensor_present_not_functionally_tested else R.string.sensor_not_exposed),
+                                category = "SENSORS", status = if (sensorPresent) "MEASURED" else "UNAVAILABLE",
+                                details = context.getString(if (sensorPresent) R.string.sensor_present_not_functionally_tested else R.string.sensor_not_exposed),
                                 limitation = context.getString(R.string.sensor_presence_limitation),
                                 evidenceSource = "SensorManager"
                             ))
@@ -205,7 +211,7 @@ fun HardwareInspectionScreen(db: AuditDatabase, context: Context, navigate: (Str
                 }
             },
             modifier = Modifier.fillMaxWidth()
-        ) { Text(if (running) stringResource(R.string.running_checks) else stringResource(R.string.run_available_checks)) }
+        ) { Text(if (running || diagnosticsState.refreshedAt == 0L) stringResource(R.string.running_checks) else stringResource(R.string.run_available_checks)) }
         }
         item(key = "latest_result") { AuditCard(stringResource(R.string.latest_result), message) }
         item(key = "smart_intelligence_link") { Button(onClick = { navigate("smart_intelligence") }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.view_smart_intelligence)) } }
