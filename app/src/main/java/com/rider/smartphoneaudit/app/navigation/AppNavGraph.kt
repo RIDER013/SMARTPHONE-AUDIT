@@ -28,7 +28,6 @@ import androidx.compose.material.icons.filled.HomeRepairService
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.*
@@ -116,9 +115,6 @@ fun AppNavGraph(screens: Map<String, ModuleScreen>, settingsRepository: Settings
                         Spacer(Modifier.width(5.dp))
                         Text(if (isDark) stringResource(R.string.theme_light) else stringResource(R.string.theme_dark), style = MaterialTheme.typography.labelSmall)
                     }
-                    IconButton(onClick = { navController.navigate("square_ai_bot") { launchSingleTop = true } }, modifier = Modifier.size(34.dp)) {
-                        Icon(Icons.Default.SmartToy, contentDescription = stringResource(R.string.square_ai_bot), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
                     IconButton(onClick = { navController.navigate(AppDestination.SETTINGS_QUALITY.route) { launchSingleTop = true } }, modifier = Modifier.size(34.dp)) {
                         Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.nav_settings), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -170,7 +166,6 @@ fun AppNavGraph(screens: Map<String, ModuleScreen>, settingsRepository: Settings
                     else navController.navigate(route) { launchSingleTop = true }
                 }
             }
-            composable("square_ai_bot") { SquareAiBotScreen() }
             composable("rider_test_assistant") {
                 RiderTestAssistantScreen(database, LocalContext.current) { requested ->
                     val target = AppDestination.resolve(requested)
@@ -246,7 +241,7 @@ private fun AuditHomeScreen(database: AuditDatabase, navigate: (String) -> Unit)
             }
             Text("›", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        TapHint(stringResource(R.string.tap_hint_start))
+        SquareAiBotWidget(Modifier.fillMaxWidth().height(132.dp))
         Button(onClick = { navigate("rider_test_assistant") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(2.dp)) { Text(stringResource(R.string.run_full_audit)) }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         filtered.forEachIndexed { index, item ->
