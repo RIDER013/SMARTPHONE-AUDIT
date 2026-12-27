@@ -110,7 +110,82 @@ private fun buildAssistantPlan(context: Context) = listOf(
     AssistantStep("sensor.light", context.getString(R.string.assistant_light_title), context.getString(R.string.assistant_group_c), AssistantKind.SENSOR, context.getString(R.string.assistant_light_instruction)),
     AssistantStep("charger.connect", context.getString(R.string.assistant_charger_title), context.getString(R.string.assistant_group_c), AssistantKind.CHARGER, context.getString(R.string.assistant_charger_instruction)),
     AssistantStep("display.colors", context.getString(R.string.assistant_screen_colours_title), context.getString(R.string.assistant_group_d), AssistantKind.DISPLAY, context.getString(R.string.assistant_screen_colours_instruction)),
-    AssistantStep("power.lock", context.getString(R.string.assistant_power_lock_title), context.getString(R.string.assistant_group_d), AssistantKind.POWER, context.getString(R.string.assistant_power_lock_instruction)),
+    AssistantStep("power.lock", "Power button lock and unlock", "D · Visual check", AssistantKind.POWER, "Press the physical power button to lock the phone, then unlock it and return here.")
+)
+
+private fun assistantSensorType(id: String): Int = when (id) {
+    "sensor.accelerometer" -> Sensor.TYPE_ACCELEROMETER
+    "sensor.gyroscope" -> Sensor.TYPE_GYROSCOPE
+    "sensor.compass" -> Sensor.TYPE_MAGNETIC_FIELD
+    "sensor.proximity" -> Sensor.TYPE_PROXIMITY
+    else -> Sensor.TYPE_LIGHT
+}
+
+@Composable
+fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (String) -> Unit) {
+    val scope = rememberCoroutineScope()
+    val assistantPlan = remember(context) { buildAssistantPlan(context) }
+    val settings by remember { SettingsRepository(context) }.settings.collectAsState(initial = AppSettings())
+    val feedbackView = LocalView.current
+    DisposableEffect(Unit) {
+        onDispose { AssistantKeyEvents.volumeCaptureEnabled = false }
+    }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var appInForeground by remember { mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }
+    DisposableEffect(lifecycleOwner) {
+        val appObserver = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_START) appInForeground = true
+            if (event == Lifecycle.Event.ON_STOP) appInForeground = false
+        }
+        lifecycleOwner.lifecycle.addObserver(appObserver)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(appObserver) }
+    }
+    var session by remember { mutableStateOf<InspectionSessionEntity?>(null) }
+    var resumable by remember { mutableStateOf<InspectionSessionEntity?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    val availableDevices by db.deviceDao().observeAll().collectAsState(initial = emptyList())
+    var selectedDeviceId by remember { mutableStateOf<Long?>(null) }
+    var devicePickerExpanded by remember { mutableStateOf(false) }
+    var permissionDenied by remember { mutableStateOf(false) }
+    var permissionPermanent by remember { mutableStateOf(false) }
+    var permissionAsked by remember { mutableStateOf(false) }
+    var showPermissionSettingsDialog by remember { mutableStateOf(false) }
+    var hardwareReady by remember { mutableStateOf(false) }
+    var sensorDetected by remember { mutableStateOf(false) }
+    var sensorReading by remember { mutableStateOf("") }
+    var volumeUp by remember { mutableStateOf(false) }
+    var volumeDown by remember { mutableStateOf(false) }
+    var cameraResult by remember { mutableStateOf(false) }
+    var touchCells by remember { mutableStateOf(setOf<Int>()) }
+    var multiTouchDetected by remember { mutableStateOf(false) }
+    var showDisplayTest by remember { mutableStateOf(false) }
+    var showTouchTest by remember { mutableStateOf(false) }
+    var showMultiTouchTest by remember { mutableStateOf(false) }
+    var showPowerPrompt by remember { mutableStateOf(false) }
+    var leftForPowerCycle by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("RIDER Test Assistant is ready. All checks run locally on this phone.") }
+    var retrySignal by remember { mutableIntStateOf(0) }
+    val currentSessionId = session?.id ?: -1L
+    val records by db.auditTestRecordDao().observeForInspection(currentSessionId).collectAsState(initial = emptyList())
+    val index = session?.assistantIndex ?: 0
+    val paused = session?.assistantPaused ?: false
+    val step = assistantPlan.getOrNull(index)
+    val cameraPermissionGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+    val micPermissionGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+    val bluetoothPermissionGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+
+    suspend fun advance(status: String, details: String, value: Double? = null, unit: String? = null) {
+        val active = session ?: return
+        val current = assistantPlan.getOrNull(active.assistantIndex) ?: return
+        db.withTransaction {
+            db.auditTestRecordDao().deleteForTest(active.id, current.id)
+            db.auditTestRecordDao().insert(
+                AuditTestRecordEntity(
+                    inspectionId = active.id,
+                    testId = current.id,
+                    testName = current.title,
+                    category = current.id.substringBefore(".").uppercase(),
                     status = status,
                     measuredValue = value,
                     unit = unit,
