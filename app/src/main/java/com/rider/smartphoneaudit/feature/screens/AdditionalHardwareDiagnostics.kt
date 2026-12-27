@@ -51,6 +51,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import android.app.Application
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -63,14 +68,11 @@ import androidx.compose.runtime.mutableLongStateOf
 @Composable
 fun AdditionalHardwareDiagnostics(context: Context) {
     val scope = rememberCoroutineScope()
-    val cameraManager = remember { context.getSystemService(Context.CAMERA_SERVICE) as CameraManager }
-    val flashCameraId = remember {
-        try {
-            cameraManager.cameraIdList.firstOrNull {
-                cameraManager.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
-            }
-        } catch (_: Exception) { null }
-    }
+    val diagnostics: DeviceDiagnosticsViewModel = viewModel(
+        factory = viewModelFactory { initializer { DeviceDiagnosticsViewModel(context.applicationContext as Application) } }
+    )
+    val diagnosticsState by diagnostics.state.collectAsStateWithLifecycle()
+    val flashCameraId = diagnosticsState.flashCameraId
     var cameraGranted by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
@@ -81,7 +83,7 @@ fun AdditionalHardwareDiagnostics(context: Context) {
     DisposableEffect(torchOn, flashCameraId, cameraGranted) {
         if (flashCameraId != null && cameraGranted) {
             try {
-                cameraManager.setTorchMode(flashCameraId, torchOn)
+                if (!diagnostics.setTorch(torchOn)) throw IllegalStateException("Torch unavailable")
                 torchMessage = context.getString(if (torchOn) R.string.torch_on else R.string.torch_off)
             } catch (error: Exception) {
                 torchOn = false
@@ -90,7 +92,7 @@ fun AdditionalHardwareDiagnostics(context: Context) {
         }
         onDispose {
             if (torchOn && flashCameraId != null) {
-                try { cameraManager.setTorchMode(flashCameraId, false) } catch (_: Exception) { }
+                diagnostics.setTorch(false)
             }
         }
     }
@@ -164,16 +166,7 @@ fun AdditionalHardwareDiagnostics(context: Context) {
     }
     var vibrationMessage by remember { mutableStateOf(context.getString(R.string.vibration_not_tested)) }
 
-    val sensorManager = remember { context.getSystemService(Context.SENSOR_SERVICE) as SensorManager }
-    val monitoredSensors = remember {
-        sensorManager.getSensorList(Sensor.TYPE_ALL).filter {
-            it.type == Sensor.TYPE_ACCELEROMETER ||
-                it.type == Sensor.TYPE_GYROSCOPE ||
-                it.type == Sensor.TYPE_MAGNETIC_FIELD ||
-                it.type == Sensor.TYPE_PROXIMITY ||
-                it.type == Sensor.TYPE_LIGHT
-        }
-    }
+    val monitoredSensors = diagnosticsState.sensors
     var sensorTestRunning by remember { mutableStateOf(false) }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -186,25 +179,10 @@ fun AdditionalHardwareDiagnostics(context: Context) {
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    val sensorSamples = remember { mutableStateMapOf<Int, String>() }
-    val lastSensorUiUpdateByType = remember { mutableStateMapOf<Int, Long>() }
+    val sensorSamples by diagnostics.sensorReadings.collectAsStateWithLifecycle()
     DisposableEffect(sensorTestRunning) {
-        val listener = object : SensorEventListener {
-            override fun onSensorChanged(event: SensorEvent) {
-                val now = SystemClock.elapsedRealtime()
-                val sensorType = event.sensor.type
-                val lastUpdate = lastSensorUiUpdateByType[sensorType] ?: 0L
-                if (now - lastUpdate >= 250L) {
-                    lastSensorUiUpdateByType[sensorType] = now
-                    sensorSamples[sensorType] = event.values.take(3).joinToString { String.format("%.2f", it) }
-                }
-            }
-            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
-        }
-        if (sensorTestRunning) monitoredSensors.forEach {
-            sensorManager.registerListener(listener, it, SensorManager.SENSOR_DELAY_UI)
-        }
-        onDispose { sensorManager.unregisterListener(listener) }
+        if (sensorTestRunning) diagnostics.startSensorMonitoring() else diagnostics.stopSensorMonitoring()
+        onDispose { diagnostics.stopSensorMonitoring() }
     }
 
     val focusRequester = remember { FocusRequester() }

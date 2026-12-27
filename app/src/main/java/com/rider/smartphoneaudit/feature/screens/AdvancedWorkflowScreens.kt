@@ -42,6 +42,8 @@ import com.rider.smartphoneaudit.R
 import com.rider.smartphoneaudit.core.data.*
 import com.rider.smartphoneaudit.core.domain.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
@@ -114,7 +116,7 @@ fun DevicePassportWorkflowScreen(db: AuditDatabase, context: Context, navigate: 
                     passedCount,
                     failedCount
                 )
-                qrBitmap = makePassportQr(qrPayload)
+                qrBitmap = withContext(Dispatchers.Default) { makePassportQr(qrPayload) }
                 preview = qrBitmap != null
                 message = context.getString(if (preview) R.string.passport_preview_title else R.string.passport_qr_generation_failed)
             }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.passport_preview)) }
@@ -137,22 +139,26 @@ fun DevicePassportWorkflowScreen(db: AuditDatabase, context: Context, navigate: 
             Text(stringResource(R.string.passport_qr_note), style = MaterialTheme.typography.bodySmall)
             Button(onClick = {
                 scope.launch {
-                    var pdf: PdfDocument? = null
+                    var generatedFile: File? = null
                     try {
-                        @Suppress("DEPRECATION")
-                        val appVersion = context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "unknown"
-                        val fileName = "smartphone-audit-" + session.id + "-" + System.currentTimeMillis() + ".pdf"
-                        val directory = File(context.filesDir, "reports").apply { mkdirs() }
-                        val file = File(directory, fileName)
-                        val document = PdfDocument()
-                        pdf = document
-                        renderPassportPdf(context, document, file, session, device, records, reference, qrPayload, appVersion, includeIds, includeNotes, includeMeasurements, qrBitmap)
-                        db.reportRecordDao().insert(ReportRecordEntity(inspectionId = session.id, reportReference = reference, fileName = fileName, appVersion = appVersion, includeIdentifiers = includeIds, includeNotes = includeNotes, includeMeasurements = includeMeasurements, qrPayload = qrPayload))
-                        sharePassport(context, file)
+                        withContext(Dispatchers.IO) {
+                            @Suppress("DEPRECATION")
+                            val appVersion = context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "unknown"
+                            val fileName = "smartphone-audit-" + session.id + "-" + System.currentTimeMillis() + ".pdf"
+                            val directory = File(context.filesDir, "reports").apply { mkdirs() }
+                            val file = File(directory, fileName)
+                            generatedFile = file
+                            val document = PdfDocument()
+                            try {
+                                renderPassportPdf(context, document, file, session, device, records, reference, qrPayload, appVersion, includeIds, includeNotes, includeMeasurements, qrBitmap)
+                                db.reportRecordDao().insert(ReportRecordEntity(inspectionId = session.id, reportReference = reference, fileName = fileName, appVersion = appVersion, includeIdentifiers = includeIds, includeNotes = includeNotes, includeMeasurements = includeMeasurements, qrPayload = qrPayload))
+                            } finally { document.close() }
+                        }
+                        generatedFile?.let { sharePassport(context, it) }
                         message = context.getString(R.string.passport_report_ready)
                     } catch (error: Exception) {
                         message = context.getString(R.string.passport_report_failed, error.localizedMessage ?: context.getString(R.string.unknown_error))
-                    } finally { pdf?.close() }
+                    }
                 }
             }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.passport_share_report)) }
         }
@@ -198,7 +204,12 @@ private fun passportStatus(context: Context, status: String) = when (status.uppe
 private fun makePassportQr(payload: String): Bitmap? = runCatching {
     val matrix = MultiFormatWriter().encode(payload, BarcodeFormat.QR_CODE, 320, 320, mapOf(EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M))
     Bitmap.createBitmap(matrix.width, matrix.height, Bitmap.Config.ARGB_8888).also { bitmap ->
-        for (x in 0 until matrix.width) for (y in 0 until matrix.height) bitmap.setPixel(x, y, if (matrix[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
+        val pixels = IntArray(matrix.width * matrix.height) { index ->
+            val x = index % matrix.width
+            val y = index / matrix.width
+            if (matrix[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+        }
+        bitmap.setPixels(pixels, 0, matrix.width, 0, 0, matrix.width, matrix.height)
     }
 }.getOrNull()
 
@@ -370,50 +381,57 @@ fun RepairIntelligenceWorkflowScreen(db: AuditDatabase, navigate: (String) -> Un
 
 @Composable
 fun ConnectivityDiagnostics(context: Context) {
-    var refreshCount by remember { mutableIntStateOf(0) }
-    val pm = context.packageManager
-    val wifiSupported = pm.hasSystemFeature(PackageManager.FEATURE_WIFI)
-    val bluetoothSupported = pm.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH)
-    var bluetoothGranted by remember { mutableStateOf(Build.VERSION.SDK_INT < Build.VERSION_CODES.S || context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED) }
-    val bluetoothPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { bluetoothGranted = it }
-    val gpsSupported = pm.hasSystemFeature(PackageManager.FEATURE_LOCATION_GPS)
-    val wifiState = runCatching {
-        val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
-        if (wifi.isWifiEnabled) context.getString(R.string.connectivity_enabled) else context.getString(R.string.connectivity_disabled)
-    }.getOrElse { context.getString(R.string.connectivity_unknown) }
-    val bluetoothState = if (!bluetoothGranted) context.getString(R.string.connectivity_permission_needed) else runCatching {
-        val adapter = (context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
-        when { adapter == null -> context.getString(R.string.connectivity_not_supported); adapter.isEnabled -> context.getString(R.string.connectivity_enabled); else -> context.getString(R.string.connectivity_disabled) }
-    }.getOrElse { context.getString(R.string.connectivity_permission_needed) }
-    val network = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-    val caps = runCatching { network.getNetworkCapabilities(network.activeNetwork) }.getOrNull()
-    val mobile = if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true) context.getString(R.string.connectivity_connected) else context.getString(R.string.connectivity_disconnected)
-    val gpsProviderEnabled = runCatching {
-        (context.getSystemService(Context.LOCATION_SERVICE) as LocationManager).isProviderEnabled(LocationManager.GPS_PROVIDER)
-    }.getOrDefault(false)
-    val usbCount = runCatching { (context.getSystemService(Context.USB_SERVICE) as UsbManager).deviceList.size }.getOrDefault(0)
-    val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-    val plug = battery?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0
-    val source = when {
-        plug and BatteryManager.BATTERY_PLUGGED_AC != 0 -> context.getString(R.string.charge_source_ac)
-        plug and BatteryManager.BATTERY_PLUGGED_USB != 0 -> context.getString(R.string.charge_source_usb)
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1 && plug and BatteryManager.BATTERY_PLUGGED_WIRELESS != 0 -> context.getString(R.string.charge_source_wireless)
-        else -> context.getString(R.string.charge_source_battery)
+    val diagnostics: DeviceDiagnosticsViewModel = viewModel(
+        factory = viewModelFactory { initializer { DeviceDiagnosticsViewModel(context.applicationContext as Application) } }
+    )
+    val state by diagnostics.state.collectAsStateWithLifecycle()
+    val bluetoothPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        diagnostics.refresh()
     }
+    val enabled = stringResource(R.string.connectivity_enabled)
+    val disabled = stringResource(R.string.connectivity_disabled)
+    val unsupported = stringResource(R.string.connectivity_not_supported)
+    val wifiState = when {
+        !state.wifiSupported -> unsupported
+        state.wifiEnabled == true -> enabled
+        state.wifiEnabled == false -> disabled
+        else -> stringResource(R.string.connectivity_unknown)
+    }
+    val bluetoothState = when {
+        !state.bluetoothSupported -> unsupported
+        state.bluetoothPermissionNeeded -> stringResource(R.string.connectivity_permission_needed)
+        state.bluetoothEnabled == true -> enabled
+        state.bluetoothEnabled == false -> disabled
+        else -> stringResource(R.string.connectivity_unknown)
+    }
+    val source = stringResource(when {
+        state.plugged and BatteryManager.BATTERY_PLUGGED_AC != 0 -> R.string.charge_source_ac
+        state.plugged and BatteryManager.BATTERY_PLUGGED_USB != 0 -> R.string.charge_source_usb
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1 && state.plugged and BatteryManager.BATTERY_PLUGGED_WIRELESS != 0 -> R.string.charge_source_wireless
+        else -> R.string.charge_source_battery
+    })
     WorkflowCard(stringResource(R.string.connectivity_tests), stringResource(R.string.connectivity_short_instruction)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.connectivity_short_instruction), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
             DiagnosticInfo(stringResource(R.string.connectivity_limitation))
         }
-        Text(context.getString(R.string.connectivity_wifi_capability, if (wifiSupported) context.getString(R.string.feature_available) else context.getString(R.string.connectivity_not_supported)))
+        Text(context.getString(R.string.connectivity_wifi_capability, if (state.wifiSupported) context.getString(R.string.feature_available) else unsupported))
         Text(context.getString(R.string.connectivity_wifi_state, wifiState))
-        Text(context.getString(R.string.connectivity_bluetooth_capability, if (bluetoothSupported) context.getString(R.string.feature_available) else context.getString(R.string.connectivity_not_supported)))
+        Text(context.getString(R.string.connectivity_bluetooth_capability, if (state.bluetoothSupported) context.getString(R.string.feature_available) else unsupported))
         Text(context.getString(R.string.connectivity_bluetooth_state, bluetoothState))
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !bluetoothGranted) Button(onClick = { bluetoothPermission.launch(Manifest.permission.BLUETOOTH_CONNECT) }) { Text(stringResource(R.string.connectivity_permission_needed)) }
-        Text(context.getString(R.string.connectivity_mobile, mobile))
-        Text(context.getString(R.string.connectivity_gps, if (gpsSupported) context.getString(R.string.feature_available) else context.getString(R.string.connectivity_not_supported)))
-        Text(stringResource(R.string.connectivity_gps_provider, when { !gpsSupported -> context.getString(R.string.connectivity_not_supported); gpsProviderEnabled -> context.getString(R.string.connectivity_enabled); else -> context.getString(R.string.connectivity_disabled) }))
-        Button(onClick = { refreshCount++ }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.connectivity_refresh, refreshCount)) }
-        Text(context.getString(R.string.connectivity_usb, usbCount, source))
+        if (state.bluetoothPermissionNeeded) Button(onClick = { bluetoothPermission.launch(Manifest.permission.BLUETOOTH_CONNECT) }) {
+            Text(stringResource(R.string.connectivity_permission_needed))
+        }
+        Text(context.getString(R.string.connectivity_mobile, if (state.cellularConnected) stringResource(R.string.connectivity_connected) else stringResource(R.string.connectivity_disconnected)))
+        Text(context.getString(R.string.connectivity_gps, if (state.gpsSupported) context.getString(R.string.feature_available) else unsupported))
+        Text(context.getString(R.string.connectivity_gps_provider, when {
+            !state.gpsSupported -> unsupported
+            state.gpsEnabled -> enabled
+            else -> disabled
+        }))
+        Button(onClick = diagnostics::refresh, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.connectivity_refresh, 0))
+        }
+        Text(context.getString(R.string.connectivity_usb, state.usbCount, source))
     }
 }

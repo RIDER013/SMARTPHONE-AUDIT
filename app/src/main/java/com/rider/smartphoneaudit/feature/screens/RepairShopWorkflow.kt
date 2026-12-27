@@ -8,6 +8,8 @@ import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
 import android.os.Build
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -23,6 +25,8 @@ import androidx.core.content.FileProvider
 import androidx.room.withTransaction
 import com.rider.smartphoneaudit.core.data.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
@@ -77,6 +81,7 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
     var pendingDeleteNote by remember { mutableStateOf<TechnicianNoteEntity?>(null) }
 
     val customerById = remember(customers) { customers.associateBy { it.id } }
+    val deviceById = remember(allDevices) { allDevices.associateBy { it.id } }
     val devicesForCustomer = remember(allDevices, selectedCustomerId) {
         allDevices.filter { it.customerId == selectedCustomerId }
     }
@@ -97,7 +102,7 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
     }
     val visibleJobs = repairs.filter { job ->
         val customer = job.customerId?.let { customerById[it] }
-        val device = allDevices.firstOrNull { it.id == job.deviceId }
+        val device = deviceById[job.deviceId]
         val matchesSearch = jobSearch.isBlank() ||
             job.title.contains(jobSearch, true) ||
             job.customerReportedIssue.contains(jobSearch, true) ||
@@ -247,7 +252,8 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
         ) { Text(auditText("Create customer")) }
         OutlinedTextField(customerSearch, { customerSearch = it }, label = { Text(auditText("Search customers by name or contact")) }, modifier = Modifier.fillMaxWidth())
         TextButton(onClick = { selectedCustomerId = null; selectedDeviceId = null }) { Text(auditText("Show all customers and jobs")) }
-        visibleCustomers.forEach { customer ->
+        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(visibleCustomers, key = { it.id }) { customer ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(customer.name, style = MaterialTheme.typography.titleMedium)
@@ -263,6 +269,7 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
                         TextButton(onClick = { pendingDeleteCustomer = customer }) { Text(auditText("Delete")) }
                     }
                 }
+            }
             }
         }
 
@@ -309,7 +316,8 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
             ) { Text(auditText("Add device to customer")) }
             OutlinedTextField(deviceSearch, { deviceSearch = it }, label = { Text(auditText("Search linked devices")) }, modifier = Modifier.fillMaxWidth())
             if (visibleDevices.isEmpty()) Text(auditText("No devices match this customer and search."))
-            visibleDevices.forEach { device ->
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 440.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(visibleDevices, key = { it.id }) { device ->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("${device.manufacturer} ${device.model}", style = MaterialTheme.typography.titleMedium)
@@ -333,22 +341,25 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
                                 }
                             }
                             if (visibleSessions.isEmpty()) Text(auditText("No inspection sessions match this filter."))
-                            visibleSessions.forEach { session ->
-                                Text(stringResource(R.string.shop_session_line, session.id, session.title, if (session.isCompleted) stringResource(R.string.completed) else stringResource(R.string.in_progress)))
+                            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 160.dp)) {
+                                items(visibleSessions, key = { it.id }) { session ->
+                                    Text(stringResource(R.string.shop_session_line, session.id, session.title, if (session.isCompleted) stringResource(R.string.completed) else stringResource(R.string.in_progress)))
+                                }
                             }
                         }
                     }
+                }
                 }
             }
         }
 
         HorizontalDivider()
         Text(auditText("3. Service intake and repair jobs"), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-        Text(selectedDeviceId?.let { id -> allDevices.firstOrNull { it.id == id }?.let { "${it.manufacturer} ${it.model}" } } ?: stringResource(R.string.select_device_for_job))
+        Text(selectedDeviceId?.let { id -> deviceById[id]?.let { "${it.manufacturer} ${it.model}" } } ?: stringResource(R.string.select_device_for_job))
         if (selectedDeviceId != null) {
             OutlinedTextField(jobTitle, { jobTitle = it }, label = { Text(auditText("Job title")) }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(reportedIssue, { reportedIssue = it }, label = { Text(auditText("Customer-reported issue")) }, modifier = Modifier.fillMaxWidth(), minLines = 2)
-            val savedTechnicians = repairs.map { it.technician.trim() }.filter { it.isNotBlank() }.distinct().sorted()
+            val savedTechnicians = remember(repairs) { repairs.map { it.technician.trim() }.filter { it.isNotBlank() }.distinct().sorted() }
             Box {
                 OutlinedButton(onClick = { technicianProfileMenu = true }, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.shop_select_technician_profile))
@@ -403,9 +414,10 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
             }
         }
         if (visibleJobs.isEmpty()) Text(auditText("No jobs match the selected search and filters."))
-        visibleJobs.forEach { job ->
+        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 640.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(visibleJobs, key = { it.id }) { job ->
             val customer = job.customerId?.let { customerById[it] }
-            val device = allDevices.firstOrNull { it.id == job.deviceId }
+            val device = deviceById[job.deviceId]
             var editedSummary by remember(job.id, job.workSummary) { mutableStateOf(job.workSummary) }
             var editedTechnician by remember(job.id, job.technician) { mutableStateOf(job.technician) }
             var editedNotes by remember(job.id, job.notes) { mutableStateOf(job.notes) }
@@ -459,6 +471,7 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
                 }
             }
         }
+        }
 
         HorizontalDivider()
         Text(auditText("4. Technician notes"), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
@@ -491,6 +504,7 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
 }
 
 private suspend fun shareRepairJobReport(context: Context, db: AuditDatabase, job: RepairRecordEntity) {
+    val file = withContext(Dispatchers.IO) {
     val customer = job.customerId?.let { db.customerDao().getById(it) }
     val device = db.deviceDao().getById(job.deviceId)
     val session = job.inspectionId?.let { db.inspectionDao().getById(it) }
@@ -535,9 +549,10 @@ private suspend fun shareRepairJobReport(context: Context, db: AuditDatabase, jo
         y += 17f
     }
     pdf.finishPage(page)
-    val file = File(context.cacheDir, "repair-job-${job.id}.pdf")
-    file.outputStream().use { pdf.writeTo(it) }
-    pdf.close()
+    val outputFile = File(context.cacheDir, "repair-job-${job.id}.pdf")
+    try { outputFile.outputStream().use { pdf.writeTo(it) } } finally { pdf.close() }
+    outputFile
+    }
     val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "application/pdf"

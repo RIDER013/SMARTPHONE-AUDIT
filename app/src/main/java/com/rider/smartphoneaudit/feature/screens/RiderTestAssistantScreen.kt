@@ -76,6 +76,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
@@ -1029,55 +1031,63 @@ private fun assistantPdfStatus(status: String): String = when (status.uppercase(
 }
 
 private suspend fun createAssistantPdf(context: Context, db: AuditDatabase, session: InspectionSessionEntity, records: List<AuditTestRecordEntity>) {
-    runCatching {
-        val directory = File(context.filesDir, "reports").apply { mkdirs() }
-        val reference = UUID.randomUUID().toString()
-        val fileName = "smartphone-audit-assistant-${session.id}-${System.currentTimeMillis()}.pdf"
-        val file = File(directory, fileName)
-        val pdf = PdfDocument()
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.BLACK; textSize = 12f }
-        var pageNumber = 1
-        var page = pdf.startPage(PdfDocument.PageInfo.Builder(595, 842, pageNumber).create())
-        var y = 42f
-        fun line(value: String) {
-            if (y > 790f) {
+    val result = withContext(Dispatchers.IO) {
+        runCatching {
+            val directory = File(context.filesDir, "reports").apply { mkdirs() }
+            val reference = UUID.randomUUID().toString()
+            val fileName = "smartphone-audit-assistant-${session.id}-${System.currentTimeMillis()}.pdf"
+            val file = File(directory, fileName)
+            val pdf = PdfDocument()
+            try {
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.BLACK; textSize = 12f }
+                var pageNumber = 1
+                var page = pdf.startPage(PdfDocument.PageInfo.Builder(595, 842, pageNumber).create())
+                var y = 42f
+                fun line(value: String) {
+                    if (y > 790f) {
+                        pdf.finishPage(page)
+                        pageNumber++
+                        page = pdf.startPage(PdfDocument.PageInfo.Builder(595, 842, pageNumber).create())
+                        y = 42f
+                    }
+                    page.canvas.drawText(value.take(90), 36f, y, paint)
+                    y += 19f
+                }
+                line("SMARTPHONE AUDIT · RIDER")
+                line("RIDER Test Assistant — Offline audit report")
+                line("Reference: ${reference.take(8)}")
+                line("Date: ${DateFormat.getDateTimeInstance().format(Date(session.createdAt))}")
+                line("Inspection: ${session.id} · ${session.title}")
+                line("Passed: ${records.count { it.status == "PASS" }}  Failed: ${records.count { it.status == "FAIL" }}  Skipped: ${records.count { it.status == "SKIPPED" }}")
+                line("Unavailable: ${records.count { it.status == "UNAVAILABLE" }}  Inconclusive: ${records.count { it.status == "INCONCLUSIVE" }}")
+                line("")
+                records.forEach { record ->
+                    line("${record.testName} — ${assistantPdfStatus(record.status)}")
+                    if (record.details.isNotBlank()) line(record.details)
+                }
+                line("")
+                line("This report records checks performed at a specific time. It is not a manufacturer certificate.")
                 pdf.finishPage(page)
-                pageNumber++
-                page = pdf.startPage(PdfDocument.PageInfo.Builder(595, 842, pageNumber).create())
-                y = 42f
+                file.outputStream().use { pdf.writeTo(it) }
+            } finally { pdf.close() }
+            val qr = "SMARTPHONE AUDIT\nDate: ${DateFormat.getDateInstance().format(Date(session.createdAt))}\nRef: ${reference.take(8)}\nPass: ${records.count { it.status == "PASS" }}\nFail: ${records.count { it.status == "FAIL" }}"
+            db.reportRecordDao().insert(ReportRecordEntity(
+                inspectionId = session.id, reportReference = reference, fileName = fileName,
+                appVersion = "1.0.0", includeIdentifiers = false, includeNotes = false,
+                includeMeasurements = true, qrPayload = qr
+            ))
+            file
+        }
+    }
+    withContext(Dispatchers.Main) {
+        result.onSuccess { file ->
+            val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "application/pdf"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            page.canvas.drawText(value.take(90), 36f, y, paint)
-            y += 19f
-        }
-        line("SMARTPHONE AUDIT · RIDER")
-        line("RIDER Test Assistant — Offline audit report")
-        line("Reference: ${reference.take(8)}")
-        line("Date: ${DateFormat.getDateTimeInstance().format(Date(session.createdAt))}")
-        line("Inspection: ${session.id} · ${session.title}")
-        line("Passed: ${records.count { it.status == "PASS" }}  Failed: ${records.count { it.status == "FAIL" }}  Skipped: ${records.count { it.status == "SKIPPED" }}")
-        line("Unavailable: ${records.count { it.status == "UNAVAILABLE" }}  Inconclusive: ${records.count { it.status == "INCONCLUSIVE" }}")
-        line("")
-        records.forEach { record ->
-            line("${record.testName} — ${assistantPdfStatus(record.status)}")
-            if (record.details.isNotBlank()) line(record.details)
-        }
-        line("")
-        line("This report records checks performed at a specific time. It is not a manufacturer certificate.")
-        pdf.finishPage(page)
-        file.outputStream().use { pdf.writeTo(it) }
-        pdf.close()
-        val qr = "SMARTPHONE AUDIT\nDate: ${DateFormat.getDateInstance().format(Date(session.createdAt))}\nRef: ${reference.take(8)}\nPass: ${records.count { it.status == "PASS" }}\nFail: ${records.count { it.status == "FAIL" }}"
-        db.reportRecordDao().insert(ReportRecordEntity(
-            inspectionId = session.id, reportReference = reference, fileName = fileName,
-            appVersion = "1.0.0", includeIdentifiers = false, includeNotes = false,
-            includeMeasurements = true, qrPayload = qr
-        ))
-        val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "application/pdf"
-            putExtra(Intent.EXTRA_STREAM, uri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        context.startActivity(Intent.createChooser(intent, "Share audit report").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    }.onFailure { Toast.makeText(context, "PDF report failed: ${it.localizedMessage}", Toast.LENGTH_LONG).show() }
+            context.startActivity(Intent.createChooser(intent, "Share audit report").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.onFailure { Toast.makeText(context, "PDF report failed: ${it.localizedMessage}", Toast.LENGTH_LONG).show() }
+    }
 }

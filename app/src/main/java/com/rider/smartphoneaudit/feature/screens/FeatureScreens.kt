@@ -14,6 +14,7 @@ import android.os.StatFs
 import android.hardware.Sensor
 import android.hardware.SensorManager
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -76,14 +77,25 @@ fun HardwareInspectionScreen(db: AuditDatabase, context: Context, navigate: (Str
     val availableDevices by db.deviceDao().observeAll().collectAsState(initial = emptyList())
     var selectedRepairDeviceId by remember { mutableStateOf<Long?>(null) }
     var devicePickerExpanded by remember { mutableStateOf(false) }
-    AuditPage(stringResource(R.string.hardware_title), stringResource(R.string.hardware_subtitle), navigate) {
-        BatteryChargingDiagnostics(context)
-        AdditionalHardwareDiagnostics(context)
-        ConnectivityDiagnostics(context)
-        AuditCard(stringResource(R.string.automated_checks), stringResource(R.string.automated_checks_body))
-        AuditCard(stringResource(R.string.guided_checks), stringResource(R.string.guided_checks_body))
-        CameraMicrophoneDiagnostics(context)
-        AdvancedTouchDiagnostics()
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item(key = "hardware_page_header") {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Text(stringResource(R.string.hardware_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.hardware_subtitle), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        item(key = "battery_diagnostics") { BatteryChargingDiagnostics(context) }
+        item(key = "additional_hardware_diagnostics") { AdditionalHardwareDiagnostics(context) }
+        item(key = "connectivity_diagnostics") { ConnectivityDiagnostics(context) }
+        item(key = "automated_checks") { AuditCard(stringResource(R.string.automated_checks), stringResource(R.string.automated_checks_body)) }
+        item(key = "guided_checks") { AuditCard(stringResource(R.string.guided_checks), stringResource(R.string.guided_checks_body)) }
+        item(key = "camera_microphone_diagnostics") { CameraMicrophoneDiagnostics(context) }
+        item(key = "touch_diagnostics") { AdvancedTouchDiagnostics() }
+        item(key = "inspection_device_picker") {
         OutlinedButton(onClick = { devicePickerExpanded = true }, modifier = Modifier.fillMaxWidth()) {
             val selectedDevice = availableDevices.firstOrNull { it.id == selectedRepairDeviceId }
             Text(selectedDevice?.let { stringResource(R.string.repair_shop_device, it.label.ifBlank { it.manufacturer + " " + it.model }) } ?: stringResource(R.string.this_phone_automatic))
@@ -100,6 +112,8 @@ fun HardwareInspectionScreen(db: AuditDatabase, context: Context, navigate: (Str
                 )
             }
         }
+        }
+        item(key = "run_available_checks") {
         Button(
             enabled = !running,
             onClick = {
@@ -192,8 +206,9 @@ fun HardwareInspectionScreen(db: AuditDatabase, context: Context, navigate: (Str
             },
             modifier = Modifier.fillMaxWidth()
         ) { Text(if (running) stringResource(R.string.running_checks) else stringResource(R.string.run_available_checks)) }
-        AuditCard(stringResource(R.string.latest_result), message)
-        Button(onClick = { navigate("smart_intelligence") }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.view_smart_intelligence)) }
+        }
+        item(key = "latest_result") { AuditCard(stringResource(R.string.latest_result), message) }
+        item(key = "smart_intelligence_link") { Button(onClick = { navigate("smart_intelligence") }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.view_smart_intelligence)) } }
     }
 }
 
