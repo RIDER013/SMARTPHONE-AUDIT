@@ -643,7 +643,6 @@
     <string name="assistant_volume_values">व्हॉल्यूम अप: %1$s · व्हॉल्यूम डाउन: %2$s</string>
     <string name="assistant_touch_grid_count">टच ग्रिड · %1$d/30</string>
     <string name="assistant_marked_count">नोंदवले %1$d/30</string>
-    <string name="assistant_tap_change">%1$s · बदलण्यासाठी टॅप करा</string>
     <string name="assistant_power_prompt_message">पॉवर बटणाने फोन लॉक करा, अनलॉक करा आणि या स्क्रीनवर परत या.</string>
     <string name="assistant_current_test_reset">सध्याची चाचणी रीसेट झाली. ती पुन्हा सुरू करा.</string>
     <string name="assistant_volume_detected">आढळले</string>

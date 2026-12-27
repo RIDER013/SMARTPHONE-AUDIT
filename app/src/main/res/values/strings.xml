@@ -643,7 +643,6 @@
     <string name="assistant_volume_values">Volume Up: %1$s · Volume Down: %2$s</string>
     <string name="assistant_touch_grid_count">Touch Grid · %1$d/30</string>
     <string name="assistant_marked_count">Marked %1$d/30</string>
-    <string name="assistant_tap_change">%1$s · Tap to change</string>
     <string name="assistant_power_prompt_message">Lock the phone with the power button, unlock it, and return to this screen.</string>
     <string name="assistant_current_test_reset">Current test reset. Start it again.</string>
     <string name="assistant_volume_detected">Detected</string>
