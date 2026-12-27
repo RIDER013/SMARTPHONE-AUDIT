@@ -3,6 +3,8 @@ package com.rider.smartphoneaudit.app.navigation
 import android.os.Build
 import android.view.View
 import android.view.WindowManager
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -60,7 +62,8 @@ private data class AuditShortcut(val title: String, val detail: String, val icon
 fun AppNavGraph(screens: Map<String, ModuleScreen>, settingsRepository: SettingsRepository, database: AuditDatabase) {
     val navController = rememberNavController()
     val current = navController.currentBackStackEntryAsState().value?.destination?.route ?: AppDestination.startRoute
-    val settings by settingsRepository.settings.collectAsState(initial = com.rider.smartphoneaudit.core.data.AppSettings())
+    val settingsFlow = remember(settingsRepository) { settingsRepository.settings }
+    val settings by settingsFlow.collectAsState(initial = com.rider.smartphoneaudit.core.data.AppSettings())
     val scope = rememberCoroutineScope()
     val tabs = listOf(
         Triple(AppDestination.DASHBOARD.route, stringResource(R.string.nav_home), Icons.Default.Assessment),
@@ -127,11 +130,12 @@ fun AppNavGraph(screens: Map<String, ModuleScreen>, settingsRepository: Settings
                     val selected = activeTab == route
                     Column(
                         Modifier.weight(1f).clickable {
-                            navController.navigate(route) {
-                                launchSingleTop = true
-                                restoreState = true
-                                popUpTo(AppDestination.startRoute) { saveState = true }
-                            }
+                            if (route == AppDestination.startRoute) navController.popBackStack(AppDestination.startRoute, inclusive = false)
+                        else navController.navigate(route) {
+                            launchSingleTop = true
+                            restoreState = true
+                            popUpTo(AppDestination.startRoute) { saveState = true }
+                        }
                         }.padding(vertical = 2.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(3.dp)
@@ -145,7 +149,7 @@ fun AppNavGraph(screens: Map<String, ModuleScreen>, settingsRepository: Settings
             }
         }
     ) { padding ->
-        NavHost(navController, startDestination = AppDestination.startRoute, modifier = Modifier.padding(padding)) {
+        NavHost(navController = navController, startDestination = AppDestination.startRoute, modifier = Modifier.padding(padding), enterTransition = { EnterTransition.None }, exitTransition = { ExitTransition.None }, popEnterTransition = { EnterTransition.None }, popExitTransition = { ExitTransition.None }) {
             composable(AppDestination.DASHBOARD.route) {
                 AuditHomeScreen(database) { requested ->
                     val route = when {
@@ -153,12 +157,15 @@ fun AppNavGraph(screens: Map<String, ModuleScreen>, settingsRepository: Settings
                         requested.startsWith("test_shortcut/") -> requested
                         else -> AppDestination.resolve(requested)
                     }
-                    navController.navigate(route) { launchSingleTop = true }
+                    if (route == AppDestination.startRoute) navController.popBackStack(AppDestination.startRoute, inclusive = false)
+                    else navController.navigate(route) { launchSingleTop = true }
                 }
             }
             composable("rider_test_assistant") {
                 RiderTestAssistantScreen(database, LocalContext.current) { requested ->
-                    navController.navigate(AppDestination.resolve(requested)) { launchSingleTop = true }
+                    val target = AppDestination.resolve(requested)
+                    if (target == AppDestination.startRoute) navController.popBackStack(AppDestination.startRoute, inclusive = false)
+                    else navController.navigate(target) { launchSingleTop = true }
                 }
             }
             composable("test_shortcut/{testId}") { entry ->
@@ -167,13 +174,21 @@ fun AppNavGraph(screens: Map<String, ModuleScreen>, settingsRepository: Settings
             composable(AppDestination.HARDWARE_INSPECTION.route) {
                 TestsHubScreen {
                     val screen = screens[AppDestination.HARDWARE_INSPECTION.route]
-                    if (screen != null) screen { requested -> navController.navigate(AppDestination.resolve(requested)) { launchSingleTop = true } }
+                    if (screen != null) screen { requested ->
+                        val target = AppDestination.resolve(requested)
+                        if (target == AppDestination.startRoute) navController.popBackStack(AppDestination.startRoute, inclusive = false)
+                        else navController.navigate(target) { launchSingleTop = true }
+                    }
                 }
             }
             AppDestination.entries.filter { it.route !in setOf(AppDestination.DASHBOARD.route, AppDestination.HARDWARE_INSPECTION.route) }.forEach { destination ->
                 composable(destination.route) {
                     val screen = screens[destination.route]
-                    if (screen != null) screen { requested -> navController.navigate(AppDestination.resolve(requested)) { launchSingleTop = true } }
+                    if (screen != null) screen { requested ->
+                        val target = AppDestination.resolve(requested)
+                        if (target == AppDestination.startRoute) navController.popBackStack(AppDestination.startRoute, inclusive = false)
+                        else navController.navigate(target) { launchSingleTop = true }
+                    }
                     else Text(stringResource(R.string.navigation_screen_unavailable), Modifier.padding(16.dp))
                 }
             }
@@ -183,8 +198,12 @@ fun AppNavGraph(screens: Map<String, ModuleScreen>, settingsRepository: Settings
 
 @Composable
 private fun AuditHomeScreen(database: AuditDatabase, navigate: (String) -> Unit) {
-    val sessions by database.inspectionDao().observeAll().collectAsState(initial = emptyList())
-    val records by database.auditTestRecordDao().observeAll().collectAsState(initial = emptyList())
+    val sessionsFlow = remember(database) { database.inspectionDao().observeAll() }
+    val recordsFlow = remember(database) { database.auditTestRecordDao().observeAll() }
+    val sessions by sessionsFlow.collectAsState(initial = emptyList())
+    val records by recordsFlow.collectAsState(initial = emptyList())
+    val recordsByInspection = remember(records) { records.groupBy { it.inspectionId } }
+    var selectedHistoryId by remember { mutableStateOf<Long?>(null) }
     var query by remember { mutableStateOf("") }
     val shortcuts = listOf(
         AuditShortcut(stringResource(R.string.display_uniformity), stringResource(R.string.display_short_instruction), Icons.Default.DisplaySettings, "display"),
@@ -195,30 +214,21 @@ private fun AuditHomeScreen(database: AuditDatabase, navigate: (String) -> Unit)
         AuditShortcut(stringResource(R.string.connectivity), stringResource(R.string.connectivity_short_instruction), Icons.Default.Wifi, "connectivity")
     )
     val filtered = shortcuts.filter { (it.title + it.detail).contains(query, ignoreCase = true) }
-    val passed = records.count { it.status == "PASS" || it.status == "MEASURED" || it.status == "GUIDED" }
+    val passed = records.count { it.status in setOf("PASS", "MEASURED", "GUIDED") }
     val failed = records.count { it.status == "FAIL" }
     val skipped = records.count { it.status == "SKIPPED" }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
         Spacer(Modifier.height(5.dp))
         Text(stringResource(R.string.nav_home), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(13.dp))
-        OutlinedTextField(
-            value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
+        OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
             placeholder = { Text(stringResource(R.string.search_diagnostics), color = MaterialTheme.colorScheme.onSurfaceVariant) },
             leadingIcon = { Icon(Icons.Default.Assessment, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
             singleLine = true, shape = RoundedCornerShape(10.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                focusedContainerColor = MaterialTheme.colorScheme.surface,
-                unfocusedBorderColor = Color.Transparent,
-                focusedBorderColor = MaterialTheme.colorScheme.outline
-            )
-        )
+            colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = MaterialTheme.colorScheme.surface, focusedContainerColor = MaterialTheme.colorScheme.surface, unfocusedBorderColor = Color.Transparent, focusedBorderColor = MaterialTheme.colorScheme.outline))
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth().clickable { navigate(AppDestination.HARDWARE_INSPECTION.route) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(46.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(2.dp)), contentAlignment = Alignment.Center) {
-                Text(records.size.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            }
+            Box(Modifier.size(46.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(2.dp)), contentAlignment = Alignment.Center) { Text(records.size.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(Build.MANUFACTURER + " " + Build.MODEL, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -226,25 +236,22 @@ private fun AuditHomeScreen(database: AuditDatabase, navigate: (String) -> Unit)
             }
             Text("›", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        TapHint(stringResource(R.string.tap_hint_start))
+        Button(onClick = { navigate("rider_test_assistant") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(2.dp)) { Text(stringResource(R.string.run_full_audit)) }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         filtered.forEachIndexed { index, item ->
             Row(Modifier.fillMaxWidth().clickable { navigate("test_shortcut/${item.testId}") }.padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(36.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(2.dp)), contentAlignment = Alignment.Center) {
-                    Icon(item.icon, null, Modifier.size(17.dp), tint = MaterialTheme.colorScheme.onSurface)
-                }
+                Box(Modifier.size(36.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(2.dp)), contentAlignment = Alignment.Center) { Icon(item.icon, null, Modifier.size(17.dp), tint = MaterialTheme.colorScheme.onSurface) }
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(item.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
                     Text(item.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Text(stringResource(R.string.open), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.width(7.dp))
-                Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.width(7.dp)); Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (index < filtered.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(start = 50.dp))
         }
-        Spacer(Modifier.height(14.dp))
-        Button(onClick = { navigate("rider_test_assistant") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(2.dp)) { Text(stringResource(R.string.run_full_audit)) }
         Spacer(Modifier.height(12.dp))
         Text(stringResource(R.string.more_tools), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -255,15 +262,47 @@ private fun AuditHomeScreen(database: AuditDatabase, navigate: (String) -> Unit)
             OutlinedButton(onClick = { navigate(AppDestination.REPAIR_INTELLIGENCE.route) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(2.dp)) { Text(stringResource(R.string.nav_compare)) }
             OutlinedButton(onClick = { navigate(AppDestination.SETTINGS_QUALITY.route) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(2.dp)) { Text(stringResource(R.string.nav_settings)) }
         }
-        Text(stringResource(R.string.recent_inspections), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(8.dp))
+        Text(stringResource(R.string.history_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         if (sessions.isEmpty()) Text(stringResource(R.string.no_inspections_saved), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        sessions.take(4).forEach { session ->
-            Text(session.title + " · " + if (session.isCompleted) stringResource(R.string.completed) else stringResource(R.string.in_progress), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 4.dp))
+        sessions.take(10).forEach { session ->
+            val sessionRecords = recordsByInspection[session.id].orEmpty()
+            val p = sessionRecords.count { it.status in setOf("PASS", "MEASURED", "GUIDED") }
+            val f = sessionRecords.count { it.status == "FAIL" }
+            val s = sessionRecords.count { it.status == "SKIPPED" }
+            Row(Modifier.fillMaxWidth().clickable { selectedHistoryId = if (selectedHistoryId == session.id) null else session.id }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(session.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                    Text(stringResource(R.string.history_counts, p, f, s), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(if (session.isCompleted) stringResource(R.string.completed) else stringResource(R.string.in_progress), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.width(8.dp)); Text(if (selectedHistoryId == session.id) "−" else "›", style = MaterialTheme.typography.titleLarge)
+            }
+            if (selectedHistoryId == session.id) {
+                Column(Modifier.fillMaxWidth().padding(start = 10.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(stringResource(R.string.history_results_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    if (sessionRecords.isEmpty()) Text(stringResource(R.string.history_no_results), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    else sessionRecords.forEach { record ->
+                        val label = when (record.status) {
+                            "PASS", "MEASURED", "GUIDED" -> stringResource(R.string.assistant_passed_label)
+                            "FAIL" -> stringResource(R.string.assistant_failed_label)
+                            "SKIPPED" -> stringResource(R.string.assistant_skipped_label)
+                            "UNAVAILABLE" -> stringResource(R.string.assistant_unavailable_label)
+                            "INCONCLUSIVE" -> stringResource(R.string.assistant_inconclusive_label)
+                            else -> record.status
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(stringResource(R.string.history_result_line, record.testName, label), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+                            if (record.details.isNotBlank()) Text(record.details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
         Spacer(Modifier.height(20.dp))
     }
 }
-
 @Composable
 private fun TestsHubScreen(content: @Composable () -> Unit) {
     var showDisplay by remember { mutableStateOf(false) }
@@ -333,41 +372,7 @@ private fun TouchGridDialog(onClose: () -> Unit) {
                 Text(stringResource(R.string.touch_grid_progress_title, touched.size), color = Color.White, style = MaterialTheme.typography.titleMedium)
                 TextButton(onClick = onClose) { Text(stringResource(R.string.exit), color = Color.White) }
             }
-            Box(
-                Modifier.weight(1f).fillMaxWidth().background(Color(0xFF222222))
-                    .pointerInput(Unit) {
-                        awaitEachGesture {
-                            awaitFirstDown()
-                            do {
-                                val event = awaitPointerEvent()
-                                event.changes.filter { it.pressed }.forEach { change ->
-                                    val col = (change.position.x / (size.width / 5f)).toInt().coerceIn(0, 4)
-                                    val row = (change.position.y / (size.height / 6f)).toInt().coerceIn(0, 5)
-                                    touched = touched + (row * 5 + col + 1)
-                                }
-                            } while (event.changes.any { it.pressed })
-                        }
-                    }
-            ) {
-                Canvas(Modifier.fillMaxSize()) {
-                    val cellW = size.width / 5f
-                    val cellH = size.height / 6f
-                    for (row in 0 until 6) for (col in 0 until 5) {
-                        val id = row * 5 + col + 1
-                        drawRect(
-                            color = if (id in touched) Color(0xFF279B69) else Color(0xFF303030),
-                            topLeft = androidx.compose.ui.geometry.Offset(col * cellW, row * cellH),
-                            size = androidx.compose.ui.geometry.Size(cellW, cellH)
-                        )
-                        drawRect(
-                            Color.White.copy(alpha = 0.8f),
-                            androidx.compose.ui.geometry.Offset(col * cellW, row * cellH),
-                            androidx.compose.ui.geometry.Size(cellW, cellH),
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx())
-                        )
-                    }
-                }
-            }
+            TouchGridSurface(modifier = Modifier.weight(1f).fillMaxWidth(), touchedCells = touched, onCellTouched = { touched = touched + it }, activeColor = Color(0xFF279B69), inactiveColor = Color(0xFF303030), gridColor = Color.White.copy(alpha = 0.8f))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.marked_count, touched.size), color = Color.White)
                 TextButton(onClick = { touched = emptySet() }) { Text(stringResource(R.string.reset), color = Color.White) }
