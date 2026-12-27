@@ -1025,14 +1025,14 @@ private fun shouldShowRequestPermissionRationale(context: Context, permission: S
     return false
 }
 
-private fun assistantPdfStatus(status: String): String = when (status.uppercase()) {
+private fun assistantPdfStatus(context: Context, status: String): String = when (status.uppercase()) {
     "PASS", "MEASURED", "GUIDED" -> context.getString(R.string.assistant_passed_recorded)
     "FAIL", "FAILED", "CRITICAL" -> context.getString(R.string.assistant_failed_label)
     "SKIPPED" -> context.getString(R.string.assistant_skipped_label)
     "UNAVAILABLE" -> context.getString(R.string.assistant_unavailable_label)
     "INCONCLUSIVE" -> context.getString(R.string.assistant_inconclusive_label)
     "NOT_TESTED" -> context.getString(R.string.assistant_not_tested_label)
-    else -> "Inconclusive"
+    else -> context.getString(R.string.assistant_inconclusive_label)
 }
 
 private suspend fun createAssistantPdf(context: Context, db: AuditDatabase, session: InspectionSessionEntity, records: List<AuditTestRecordEntity>) {
@@ -1067,7 +1067,7 @@ private suspend fun createAssistantPdf(context: Context, db: AuditDatabase, sess
                 line("Unavailable: ${records.count { it.status == "UNAVAILABLE" }}  Inconclusive: ${records.count { it.status == "INCONCLUSIVE" }}")
                 line("")
                 records.forEach { record ->
-                    line("${record.testName} — ${assistantPdfStatus(record.status)}")
+                    line("${record.testName} — ${assistantPdfStatus(context, record.status)}")
                     if (record.details.isNotBlank()) line(record.details)
                 }
                 line("")
