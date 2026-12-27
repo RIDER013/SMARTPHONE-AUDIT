@@ -518,9 +518,9 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
         }
     }
 
-    LaunchedEffect(step?.id, paused, retrySignal, appInForeground) {
+    LaunchedEffect(step?.id, paused, retrySignal, appInForeground, showPermissionSettingsDialog) {
         val current = step ?: return@LaunchedEffect
-        if (paused || !appInForeground) return@LaunchedEffect
+        if (paused || !appInForeground || showPermissionSettingsDialog) return@LaunchedEffect
         if (current.kind == AssistantKind.SENSOR) {
             val manager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
             val sensor = manager.getDefaultSensor(assistantSensorType(current.id))
@@ -566,8 +566,8 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
         onDispose { manager.unregisterListener(listener) }
     }
 
-    LaunchedEffect(step?.id, paused) {
-        if (step?.kind == AssistantKind.VOLUME && !paused) {
+    LaunchedEffect(step?.id, paused, appInForeground, showPermissionSettingsDialog) {
+        if (step?.kind == AssistantKind.VOLUME && !paused && appInForeground && !showPermissionSettingsDialog) {
             volumeUp = false
             volumeDown = false
             AssistantKeyEvents.volumeCaptureEnabled = true
@@ -590,7 +590,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
         } else AssistantKeyEvents.volumeCaptureEnabled = false
     }
 
-    DisposableEffect(step?.id, paused) {
+    DisposableEffect(step?.id, paused, appInForeground, showPermissionSettingsDialog) {
         var receiver: BroadcastReceiver? = null
         if (step?.kind == AssistantKind.CHARGER && !paused && appInForeground && !showPermissionSettingsDialog) {
             receiver = object : BroadcastReceiver() {
