@@ -213,8 +213,8 @@ fun AdditionalHardwareDiagnostics(context: Context) {
         Text(stringResource(R.string.additional_hardware_tests), style = MaterialTheme.typography.titleLarge)
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.flashlight_test), style = MaterialTheme.typography.titleMedium)
-                RiderAiTestGuide("Flash / torch", listOf("Phone unlock theva ani flash chya samor kahi adthala nasu de.", "Allow camera permission dabun permission de, jar vicharle tar.", "Turn flashlight on dab. Flash prakash detoy ka te paha.", "Turn flashlight off dabun test sampav."), "Flash lagech on/off hoto ka, flicker kiwa error disto ka.", "Flash LED nasel tar Unavailable; permission deny keli tar test complete hot nahi.")
+                Row(verticalAlignment = Alignment.CenterVertically) { Text(stringResource(R.string.flashlight_test), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium); DiagnosticInfo(stringResource(R.string.flashlight_unavailable)) }
+
                 if (flashCameraId == null) {
                     Text(stringResource(R.string.flashlight_unavailable))
                 } else if (!cameraGranted) {
@@ -227,20 +227,19 @@ fun AdditionalHardwareDiagnostics(context: Context) {
         }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.audio_output_tests), style = MaterialTheme.typography.titleMedium)
-                RiderAiTestGuide("Speaker ani earpiece", listOf("Media volume madhyam patalivar theva ani silent mode check kara.", "Test speaker dabun phone cha loudspeaker aika.", "Test earpiece dabun receiver madhun beep yeto ka aika.", "Awaz spashta, crackle, khup kami kiwa bilkul nahi he lakshat theva."), "Donhi audio routes madhun awaz yeto ka; user confirmation avashyak aahe.", "Beep play zala mhanje speaker quality automatically pass hot nahi.")
+                Row(verticalAlignment = Alignment.CenterVertically) { Text(stringResource(R.string.audio_output_tests), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium); DiagnosticInfo(stringResource(R.string.audio_confirmation_note)) }
+
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { playAudioTone(AudioManager.STREAM_MUSIC, context.getString(R.string.speaker_tone_played)) }) { Text(stringResource(R.string.test_speaker)) }
                     OutlinedButton(onClick = { playAudioTone(AudioManager.STREAM_VOICE_CALL, context.getString(R.string.earpiece_tone_played), routeToEarpiece = true) }) { Text(stringResource(R.string.test_earpiece)) }
                 }
                 Text(audioMessage, style = MaterialTheme.typography.bodySmall)
-                Text(stringResource(R.string.audio_confirmation_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.vibration_test), style = MaterialTheme.typography.titleMedium)
-                RiderAiTestGuide("Vibration / haptics", listOf("Phone silent mode madhye asla tari vibration setting on aahe ka paha.", "Play vibration dab.", "Phone haatat dharun vibration janavte ka check kara.", "Vibration nasel tar settings madhil haptics ani device support punha check kara."), "Vibration janavte ka ani anavashyak awaz/garam hone hot nahi na.", "Hardware support nasel tar unavailable; user observation guided result aahe.")
+                Row(verticalAlignment = Alignment.CenterVertically) { Text(stringResource(R.string.vibration_test), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium); DiagnosticInfo(stringResource(R.string.vibration_triggered_confirm)) }
+
                 Button(onClick = {
                     if (!vibrator.hasVibrator()) {
                         vibrationMessage = context.getString(R.string.vibration_unavailable)
@@ -258,8 +257,8 @@ fun AdditionalHardwareDiagnostics(context: Context) {
         }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.volume_buttons_test), style = MaterialTheme.typography.titleMedium)
-                RiderAiTestGuide("Volume ani power buttons", listOf("Activate volume test dabun ya screen la focus dya.", "Physical Volume Up dab ani detected message paha.", "Physical Volume Down dab ani detected message paha.", "Power/lock button ekda dabun screen lock/wake hotoy ka manually check kara; app tyacha event capture karat nahi."), "Volume Up/Down event detect hotat ka; power button lock/wake karto ka.", "Power button cha test manual aahe. System key events mule kahi devices var volume event detect honar nahi.")
+                Row(verticalAlignment = Alignment.CenterVertically) { Text(stringResource(R.string.volume_buttons_test), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium); DiagnosticInfo(stringResource(R.string.volume_test_limitation)) }
+
                 OutlinedButton(
                     onClick = { focusRequester.requestFocus(); volumeMessage = context.getString(R.string.press_volume_buttons_now) },
                     modifier = Modifier.fillMaxWidth().focusRequester(focusRequester).onPreviewKeyEvent { event ->
@@ -273,13 +272,12 @@ fun AdditionalHardwareDiagnostics(context: Context) {
                     }.focusable()
                 ) { Text(stringResource(R.string.activate_volume_test)) }
                 Text(volumeMessage, style = MaterialTheme.typography.bodySmall)
-                Text(stringResource(R.string.volume_test_limitation), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.live_sensor_tests), style = MaterialTheme.typography.titleMedium)
-                RiderAiTestGuide("Sensors: proximity, light, accelerometer, gyroscope, compass", listOf("Start sensor test dab.", "Phone haluvar tilt kara; accelerometer values badaltat ka paha.", "Phone haluvar firva; gyroscope values badaltat ka paha.", "Compass/magnetometer values badaltat ka paha; metal objects pasun dur raha.", "Proximity sensor javal haat ana ani dur kara; light sensor samor savli kara."), "Pratyek supported sensor sathi live values yetat ka ani halchal/ प्रकाश badalalyavar values badaltat ka.", "Sensor presence mhanje sensor working certification nahi; readings device-specific astat.")
+                Row(verticalAlignment = Alignment.CenterVertically) { Text(stringResource(R.string.live_sensor_tests), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium); DiagnosticInfo(stringResource(R.string.sensor_test_limitation)) }
+
                 Button(onClick = { sensorTestRunning = !sensorTestRunning }) {
                     Text(if (sensorTestRunning) stringResource(R.string.stop_sensor_test) else stringResource(R.string.start_sensor_test))
                 }
@@ -291,7 +289,6 @@ fun AdditionalHardwareDiagnostics(context: Context) {
                         Text(sensorSamples[sensor.type] ?: stringResource(R.string.waiting_for_sensor_data), style = MaterialTheme.typography.bodySmall)
                     }
                 }
-                Text(stringResource(R.string.sensor_test_limitation), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

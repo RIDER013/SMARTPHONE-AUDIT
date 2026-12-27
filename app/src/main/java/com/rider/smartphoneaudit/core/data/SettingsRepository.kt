@@ -18,7 +18,7 @@ private val Context.auditSettings by preferencesDataStore(
 )
 
 data class AppSettings(
-    val language: String = "SYSTEM",
+    val language: String = "ENGLISH",
     val theme: String = "DARK",
     val soundEnabled: Boolean = true,
     val hapticsEnabled: Boolean = true,
@@ -30,7 +30,7 @@ class SettingsRepository(private val context: Context) {
         .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
         .map { p ->
             AppSettings(
-                language = p[stringPreferencesKey("language")]?.takeIf { it in setOf("SYSTEM", "ENGLISH", "HINDI", "MARATHI") } ?: "SYSTEM",
+                language = p[stringPreferencesKey("language")]?.takeIf { it in setOf("SYSTEM", "ENGLISH", "HINDI", "MARATHI") } ?: "ENGLISH",
                 theme = p[stringPreferencesKey("theme")]?.takeIf { it in setOf("SYSTEM", "LIGHT", "DARK") } ?: "DARK",
                 soundEnabled = p[booleanPreferencesKey("sound")] ?: true,
                 hapticsEnabled = p[booleanPreferencesKey("haptics")] ?: true,

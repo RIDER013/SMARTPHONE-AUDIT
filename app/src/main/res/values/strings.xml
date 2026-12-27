@@ -18,7 +18,7 @@
     <string name="open_device_passport">Open Device Passport</string>
     <string name="recent_inspections">Recent inspections</string>
     <string name="settings_title">Settings &amp; Quality Review</string>
-    <string name="settings_subtitle">Privacy, offline preferences, accessibility-ready display and release checklist.</string>
+    <string name="settings_subtitle">Manage language, appearance, feedback and local data.</string>
     <string name="language">Language</string>
     <string name="language_system">System</string>
     <string name="language_english">English</string>
@@ -33,9 +33,7 @@
     <string name="offline_preference">Offline preference</string>
     <string name="privacy_title">Privacy</string>
     <string name="data_management">Data management</string>
-    <string name="release_checklist">Release acceptance checklist</string>
-    <string name="release_not_verified">Release readiness: NOT VERIFIED. Checklist items require actual device and security testing.</string>
-    <string name="core_engines_title">Core Engines</string>
+<string name="core_engines_title">Core Engines</string>
     <string name="core_engines_subtitle">Shared rules keep every module honest and consistent.</string>
     <string name="hardware_title">Hardware Inspection</string>
     <string name="hardware_subtitle">Run supported device readings and guided observations.</string>
@@ -47,14 +45,7 @@
     <string name="repair_intelligence_subtitle">Compare recorded inspection evidence; differences do not prove repair causation.</string>
     <string name="privacy_body">Camera and microphone permissions are requested only when their guided hardware tests are started. No account or cloud service is required for local inspection and shop records.</string>
     <string name="data_management_body">Customer, device, inspection and repair records are stored locally in Room. Use the backup controls below to export, merge or replace records.</string>
-    <string name="checklist_functional">Functional checks reviewed on physical devices</string>
-    <string name="checklist_permissions">Permission denial and unsupported hardware paths verified</string>
-    <string name="checklist_backup">Database backup/restore and deletion validated</string>
-    <string name="checklist_pdf">PDF export and sharing reviewed</string>
-    <string name="checklist_accessibility">Accessibility and screen-reader checks completed</string>
-    <string name="checklist_api">API 24+ device matrix tested</string>
-    <string name="checklist_privacy">Privacy and offline network behaviour independently verified</string>
-    <string name="camera_diagnostics">Camera diagnostics</string>
+<string name="camera_diagnostics">Camera diagnostics</string>
     <string name="microphone_diagnostics">Microphone diagnostics</string>
     <string name="camera_permission_required">Camera permission is required only while running this test.</string>
     <string name="allow_camera">Allow camera for test</string>
@@ -150,23 +141,7 @@
     <string name="run_inspection_for_insights">Run an inspection to create evidence-backed insights.</string>
     <string name="export_share_pdf">Export &amp; share PDF</string>
     <string name="report_disclaimer">Report disclaimer</string>
-    <string name="core_capability">Capability Detection</string>
-    <string name="core_capability_body">Detects Android-exposed hardware and API support; absent hardware is unavailable, not failed.</string>
-    <string name="core_reliability">Test Reliability</string>
-    <string name="core_reliability_body">Checks evidence source, status and confidence before accepting a result.</string>
-    <string name="core_classification">Result Classification</string>
-    <string name="core_classification_body">Keeps measured, guided, inconclusive, unavailable and not-tested outcomes distinct.</string>
-    <string name="core_comparison">Inspection Comparison</string>
-    <string name="core_comparison_body">Compares matching test IDs and compatible measurements without claiming repair causation.</string>
-    <string name="core_integrity">Report Integrity</string>
-    <string name="core_integrity_body">Adds session identity and timestamp metadata; it is not a cryptographic signature.</string>
-    <string name="core_local_data">Local Data</string>
-    <string name="core_local_data_body">Room stores customer, device, inspection, result, repair and note records locally.</string>
-    <string name="core_privacy">Privacy &amp; Permissions</string>
-    <string name="core_privacy_body">No sensitive device identifiers are collected by the current implementation.</string>
-    <string name="core_offline">Offline Intelligence</string>
-    <string name="core_offline_body">Explanations are deterministic local rules, not generative AI.</string>
-    <string name="status_measured">Measured</string>
+<string name="status_measured">Measured</string>
     <string name="status_guided">Guided</string>
     <string name="status_inconclusive">Inconclusive</string>
     <string name="status_unavailable">Unavailable</string>
@@ -477,14 +452,7 @@
     <string name="retest_mark_complete">Mark reminder complete</string>
     <string name="retest_due_date">Due: %1$s</string>
     <string name="retest_no_reminders">No retest reminders yet.</string>
-    <string name="accessibility_review">Accessibility review</string>
-    <string name="accessibility_review_body">Primary actions use Material touch targets; screen titles and report sections expose heading semantics. QR images have descriptions. Text uses scalable Material typography and status is communicated with words, not colour alone. Please verify TalkBack, large font sizes and high-contrast display on a physical device.</string>
-    <string name="accessibility_touch_targets">Interactive controls use standard Material minimum touch sizing.</string>
-    <string name="accessibility_screen_reader">Screen-reader headings and QR descriptions are provided.</string>
-    <string name="accessibility_scaling">Layouts use scalable text and scrollable content; verify with the largest system font setting.</string>
-
-
-    <string name="report_sharing_preferences">Report privacy and sharing preferences</string>
+<string name="report_sharing_preferences">Report privacy and sharing preferences</string>
     <string name="compare_load_saved">Load this saved comparison</string>
 
 
@@ -513,4 +481,9 @@
     <string name="job_intake_date">Intake created: %1$s</string>
 
     <string name="navigation_screen_unavailable">This section is temporarily unavailable. Return to the dashboard.</string>
+    <string name="connectivity_gps_provider">GPS provider: %1$s</string>
+    <string name="connectivity_refresh">Refresh status (%1$d)</string>
+    <string name="battery_charge_status">Charge: %1$s · Status: %2$s</string>
+    <string name="battery_health_status">Health: %1$s · Temperature: %2$s · Voltage: %3$s</string>
+    <string name="charging_source_value">Power source: %1$s</string>
 </resources>

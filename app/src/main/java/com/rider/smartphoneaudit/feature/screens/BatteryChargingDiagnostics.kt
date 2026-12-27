@@ -56,22 +56,12 @@ fun BatteryChargingDiagnostics(context: Context) {
 
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Battery & charging test", style = MaterialTheme.typography.titleMedium)
-            RiderAiTestGuide(
-                "Battery ani charging",
-                listOf(
-                    "Battery level, status, health, temperature ani voltage readings paha.",
-                    "Charger phone la connect kara; kahi seconds thamba ani Refresh readings dab.",
-                    "Charging status ani source AC/USB/Wireless madhye badalto ka paha.",
-                    "Charger disconnect kara, punha Refresh dab ani status discharge/unplugged hotoy ka paha."
-                ),
-                "Level badalto ka, charging status/source yogya update hotat ka, temperature warning tar nahi na.",
-                "Android je values deto tech dakhavle jatat. Battery capacity, cycle count kiwa exact lifespan fabricate kele jat nahi."
-            )
-            Text("Charge: $percent · Status: $status")
-            Text("Health: $health · Temperature: $temperature · Voltage: $voltage")
-            Text("Power source: $source")
-            Button(onClick = { refresh++ }, modifier = Modifier.fillMaxWidth()) { Text("Refresh readings") }
+            Text(stringResource(com.rider.smartphoneaudit.R.string.battery), style = MaterialTheme.typography.titleMedium)
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Text(stringResource(com.rider.smartphoneaudit.R.string.battery_charge_details), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall); DiagnosticInfo(stringResource(com.rider.smartphoneaudit.R.string.battery_charge_limitation)) }
+            Text(stringResource(com.rider.smartphoneaudit.R.string.battery_charge_status, percent, status))
+            Text(stringResource(com.rider.smartphoneaudit.R.string.battery_health_status, health, temperature, voltage))
+            Text(stringResource(com.rider.smartphoneaudit.R.string.charging_source_value, source))
+            Button(onClick = { refresh++ }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(com.rider.smartphoneaudit.R.string.connectivity_refresh, refresh)) }
         }
     }
 }

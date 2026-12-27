@@ -360,7 +360,7 @@ This section records the complete proposed application feature scope so that fut
 - Protect locally stored customer information and provide deletion controls.
 
 ### 12.8 App Settings, Accessibility and Help
-- Language selection: English and Hindi for the initial planned language set; keep text resources ready for future translations.
+- Language selection: English (default), Hindi and Marathi. App UI and documentation default to English.
 - Light and dark appearance modes.
 - Consistent RIDER-branded visual design with clear status colours and readable typography.
 - Optional sound and haptic feedback controls.

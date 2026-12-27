@@ -60,63 +60,9 @@ private fun AuditCard(title: String, body: String, trailing: (@Composable () -> 
 }
 
 @Composable
-fun DashboardScreen(db: AuditDatabase, navigate: (String) -> Unit) {
-    val sessions by db.inspectionDao().observeAll().collectAsState(initial = emptyList())
-    val devices by db.deviceDao().observeAll().collectAsState(initial = emptyList())
-    val records by db.auditTestRecordDao().observeAll().collectAsState(initial = emptyList())
-    val passed = records.count { it.status == "PASS" || it.status == "MEASURED" || it.status == "GUIDED" }
-    val failed = records.count { it.status == "FAIL" || it.status == "FAILED" || it.status == "CRITICAL" }
-    val skipped = records.count { it.status == "SKIPPED" }
-    val inconclusive = records.count { it.status == "INCONCLUSIVE" }
-    val unavailable = records.count { it.status == "UNAVAILABLE" }
-    val notTested = records.count { it.status == "NOT_TESTED" }
-    val applicable = records.count { it.status != "UNAVAILABLE" }
-    val attempted = records.count { it.status != "UNAVAILABLE" && it.status != "NOT_TESTED" && it.status != "SKIPPED" }
-    val completion = if (applicable == 0) 0 else (attempted * 100 / applicable)
-    val incompleteSessions = sessions.count { !it.isCompleted }
-    val findings = remember(records) { records.map(SmartIntelligenceEngine::analyze) }
-    val attentionCount = findings.count { it.severity == IssueSeverity.ATTENTION }
-    val criticalCount = findings.count { it.severity == IssueSeverity.CRITICAL }
-    AuditPage(stringResource(R.string.dashboard_title), stringResource(R.string.dashboard_subtitle), navigate) {
-        AuditCard(stringResource(R.string.this_device), "${Build.MANUFACTURER} ${Build.MODEL}\nAndroid ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}")
-        AuditCard(stringResource(R.string.inspection_history), stringResource(R.string.saved_sessions_profiles, sessions.size, devices.size))
-        AuditCard(stringResource(R.string.dashboard_evidence_summary), "Passed: $passed · Failed: $failed · Skipped: $skipped\nInconclusive: $inconclusive · Unavailable: $unavailable · Not tested: $notTested")
-        AuditCard(stringResource(R.string.dashboard_recorded_progress), stringResource(R.string.dashboard_completion, attempted, applicable, completion))
-        AuditCard(stringResource(R.string.dashboard_component_health), stringResource(R.string.dashboard_component_health_summary, findings.map { it.component }.distinct().size, attentionCount, criticalCount))
-        findings.groupBy { it.component }.toSortedMap().forEach { (component, items) ->
-            val componentAttention = items.count { it.severity == IssueSeverity.ATTENTION }
-            val componentCritical = items.count { it.severity == IssueSeverity.CRITICAL }
-            Text(stringResource(R.string.dashboard_component_item, component, items.size, componentAttention, componentCritical), style = MaterialTheme.typography.bodyMedium)
-        }
-        if (incompleteSessions > 0) {
-            Text(stringResource(R.string.dashboard_incomplete_sessions, incompleteSessions), color = MaterialTheme.colorScheme.error)
-        }
-        Button(onClick = { navigate("hardware_inspection") }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.start_hardware_inspection)) }
-        Button(onClick = { navigate("device_passport") }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.open_device_passport)) }
-        Button(onClick = { navigate("repair_intelligence") }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.dashboard_compare_sessions)) }
-        Text(stringResource(R.string.recent_inspections), style = MaterialTheme.typography.titleLarge)
-        sessions.take(5).forEach { session ->
-            val state = if (session.isCompleted) stringResource(R.string.completed) else stringResource(R.string.in_progress)
-            AuditCard(session.title, stringResource(R.string.session_summary, session.id, DateFormat.getDateTimeInstance().format(Date(session.createdAt)), state))
-        }
-        Text(stringResource(R.string.diagnostic_limitations), style = MaterialTheme.typography.bodySmall)
-    }
-}
-
-@Composable
 fun CoreEnginesScreen(db: AuditDatabase, navigate: (String) -> Unit) {
     AuditPage(stringResource(R.string.core_engines_title), stringResource(R.string.core_engines_subtitle), navigate) {
         DeviceIntelligencePanel(LocalContext.current)
-        listOf(
-            stringResource(R.string.core_capability) to stringResource(R.string.core_capability_body),
-            stringResource(R.string.core_reliability) to stringResource(R.string.core_reliability_body),
-            stringResource(R.string.core_classification) to stringResource(R.string.core_classification_body),
-            stringResource(R.string.core_comparison) to stringResource(R.string.core_comparison_body),
-            stringResource(R.string.core_integrity) to stringResource(R.string.core_integrity_body),
-            stringResource(R.string.core_local_data) to stringResource(R.string.core_local_data_body),
-            stringResource(R.string.core_privacy) to stringResource(R.string.core_privacy_body),
-            stringResource(R.string.core_offline) to stringResource(R.string.core_offline_body)
-        ).forEach { (name, detail) -> AuditCard(name, detail) }
     }
 }
 
@@ -342,19 +288,8 @@ fun SettingsQualityScreen(db: AuditDatabase, repository: SettingsRepository, con
         SettingToggle(stringResource(R.string.haptic_feedback), settings.hapticsEnabled) { scope.launch { repository.setHaptics(it) } }
         AuditCard(stringResource(R.string.privacy_title), stringResource(R.string.privacy_body))
         AuditCard(stringResource(R.string.data_management), stringResource(R.string.data_management_body))
-        AuditCard(stringResource(R.string.accessibility_review), stringResource(R.string.accessibility_review_body))
         LocalBackupControls(db, context)
-        Text(stringResource(R.string.release_checklist), style = MaterialTheme.typography.titleLarge)
-        listOf(
-            R.string.checklist_functional,
-            R.string.checklist_permissions,
-            R.string.checklist_backup,
-            R.string.checklist_pdf,
-            R.string.checklist_accessibility,
-            R.string.checklist_api,
-            R.string.checklist_privacy
-        ).forEach { item -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { Text("□"); Text(stringResource(item)) } }
-        Text(stringResource(R.string.release_not_verified), color = MaterialTheme.colorScheme.error)
+
     }
 }
 

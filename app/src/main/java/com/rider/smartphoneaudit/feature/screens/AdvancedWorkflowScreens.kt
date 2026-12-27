@@ -135,7 +135,6 @@ fun DevicePassportWorkflowScreen(db: AuditDatabase, context: Context, navigate: 
             if (includeNotes && session.notes.isNotBlank()) Text(context.getString(R.string.pdf_report_notes, session.notes))
             qrBitmap?.let { Image(it.asImageBitmap(), contentDescription = stringResource(R.string.passport_qr_description), modifier = Modifier.size(160.dp)) }
             Text(stringResource(R.string.passport_qr_note), style = MaterialTheme.typography.bodySmall)
-            Text(stringResource(R.string.report_disclaimer_body), style = MaterialTheme.typography.bodySmall)
             Button(onClick = {
                 scope.launch {
                     var pdf: PdfDocument? = null
@@ -402,16 +401,19 @@ fun ConnectivityDiagnostics(context: Context) {
         else -> context.getString(R.string.charge_source_battery)
     }
     WorkflowCard(stringResource(R.string.connectivity_tests), stringResource(R.string.connectivity_limitation)) {
-        RiderAiTestGuide("Wi-Fi, Bluetooth, GPS, mobile network ani USB", listOf("Wi-Fi setting on kara ani app madhye parat yeun current Wi-Fi state paha.", "Bluetooth on kara; nearby trusted device sobat pairing status phone settings madhye check kara.", "Phone settings madhye GPS on/off state paha.", "Mobile network sathi mobile data on karun connected/disconnected state paha.", "USB cable connect kara ani detected USB device count/source paha."), "Wi-Fi/Bluetooth capabilities ani current state, GPS capability/permission, mobile transport ani USB detection.", "He checks radio quality, internet speed, GPS fix accuracy kiwa Bluetooth data transfer certify karat nahit.")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.connectivity_limitation), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+            DiagnosticInfo(stringResource(R.string.connectivity_limitation))
+        }
         Text(context.getString(R.string.connectivity_wifi_capability, if (wifiSupported) context.getString(R.string.feature_available) else context.getString(R.string.connectivity_not_supported)))
         Text(context.getString(R.string.connectivity_wifi_state, wifiState))
         Text(context.getString(R.string.connectivity_bluetooth_capability, if (bluetoothSupported) context.getString(R.string.feature_available) else context.getString(R.string.connectivity_not_supported)))
         Text(context.getString(R.string.connectivity_bluetooth_state, bluetoothState))
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !bluetoothGranted) Button(onClick = { bluetoothPermission.launch(Manifest.permission.BLUETOOTH_CONNECT) }) { Text("Allow Bluetooth status check") }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !bluetoothGranted) Button(onClick = { bluetoothPermission.launch(Manifest.permission.BLUETOOTH_CONNECT) }) { Text(stringResource(R.string.connectivity_permission_needed)) }
         Text(context.getString(R.string.connectivity_mobile, mobile))
         Text(context.getString(R.string.connectivity_gps, if (gpsSupported) context.getString(R.string.feature_available) else context.getString(R.string.connectivity_not_supported)))
-        Text("GPS provider: " + when { !gpsSupported -> "Not supported"; gpsProviderEnabled -> "Enabled"; else -> "Disabled" })
-        Button(onClick = { refreshCount++ }, modifier = Modifier.fillMaxWidth()) { Text("Refresh connectivity status ($refreshCount)") }
+        Text(stringResource(R.string.connectivity_gps_provider, when { !gpsSupported -> context.getString(R.string.connectivity_not_supported); gpsProviderEnabled -> context.getString(R.string.connectivity_enabled); else -> context.getString(R.string.connectivity_disabled) }))
+        Button(onClick = { refreshCount++ }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.connectivity_refresh, refreshCount)) }
         Text(context.getString(R.string.connectivity_usb, usbCount, source))
     }
 }

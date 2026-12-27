@@ -1,6 +1,17 @@
 package com.rider.smartphoneaudit.feature.screens
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.ui.res.stringResource
 import com.rider.smartphoneaudit.R
 
@@ -133,4 +144,23 @@ fun auditText(value: String): String = when (value) {
 
         "Latest result" -> stringResource(R.string.latest_result)
     else -> value
+}
+
+
+@Composable
+fun DiagnosticInfo(limitation: String) {
+    var expanded by remember { mutableStateOf(false) }
+    IconButton(onClick = { expanded = true }) {
+        Icon(Icons.Default.Info, contentDescription = stringResource(R.string.diagnostic_limitations))
+    }
+    if (expanded) {
+        AlertDialog(
+            onDismissRequest = { expanded = false },
+            title = { Text(stringResource(R.string.diagnostic_limitations)) },
+            text = { Text(limitation) },
+            confirmButton = {
+                TextButton(onClick = { expanded = false }) { Text(stringResource(R.string.cancel)) }
+            }
+        )
+    }
 }

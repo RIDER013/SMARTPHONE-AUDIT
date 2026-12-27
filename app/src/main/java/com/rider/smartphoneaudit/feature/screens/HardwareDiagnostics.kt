@@ -110,9 +110,8 @@ private fun CameraDiagnosticCard(context: Context) {
 
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            RiderAiTestGuide("Front / rear camera", listOf("Camera test start karanyapurvi lens swachh kara.", "Allow camera permission dabun permission dya.", "Start camera preview dabun live image paha.", "Switch to front / rear dabun donhi camera तपासा.", "Test capture dabun temporary capture hotoy ka paha; nantar Stop preview kara."), "Preview stable aahe ka, focus hotoy ka, front/rear lens madhun image yetey ka.", "Capture file tatpurti cache madhye tayar hote ani delete keli jate; photo report madhye save hot nahi.")
+            Row(verticalAlignment = Alignment.CenterVertically) { Text(stringResource(R.string.camera_permission_required), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall); DiagnosticInfo(stringResource(R.string.camera_no_image_retained)) }
             if (!granted) {
-                Text(auditText("Camera preview only runs while this test is active."))
                 Button(onClick = { permission.launch(Manifest.permission.CAMERA) }) { Text(auditText("Allow camera for test")) }
             }
             if (granted && !cameraTestActive) {
@@ -143,7 +142,6 @@ private fun CameraDiagnosticCard(context: Context) {
             }
             if (granted && cameraTestActive) OutlinedButton(onClick = { cameraTestActive = false }) { Text(auditText("Stop preview")) }
             Text(status, style = MaterialTheme.typography.bodySmall)
-            Text(auditText("No image is retained in inspection history or reports."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 
@@ -190,8 +188,7 @@ private fun MicrophoneDiagnosticCard(context: Context) {
 
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            RiderAiTestGuide("Microphone", listOf("Quiet room madhye ja ani phone cha microphone port mokla theva.", "Allow microphone permission dabun permission dya.", "Start recording dabun kahi shabda bola.", "Stop dabun recording purn kara.", "Play recording dabun tumcha awaz spashta aikू yeto ka check kara."), "Playback madhye awaz spashta aahe ka, cut/crackle aahe ka.", "Recording temporary app cache madhye aste ani screen sodlyavar delete hote.")
-            Text(auditText("Record a short sample, then play it back to check microphone input and the active audio output."))
+            Row(verticalAlignment = Alignment.CenterVertically) { Text(stringResource(R.string.microphone_instructions), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall); DiagnosticInfo(stringResource(R.string.recording_temporary)) }
             if (!granted) {
                 Button(onClick = { permission.launch(Manifest.permission.RECORD_AUDIO) }) { Text(auditText("Allow microphone for test")) }
             }
@@ -250,7 +247,6 @@ private fun MicrophoneDiagnosticCard(context: Context) {
                 }
             }) { Text(auditText("Play recording")) }
             Text(status, style = MaterialTheme.typography.bodySmall)
-            Text(auditText("Recording stays in temporary app cache and is deleted when this screen is left."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -267,11 +263,11 @@ fun AdvancedTouchDiagnostics() {
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(auditText("Advanced touch diagnostics"), style = MaterialTheme.typography.titleLarge)
-        RiderAiTestGuide("Touchscreen ani multi-touch", listOf("Touch coverage grid madhil pratyek square ekda tap kara.", "Grid madhye kahi square mark hot nahi ka paha.", "Multi-touch pad var don fingers ekatra theva.", "Pinch/spread ani rotate gesture karun response paha."), "Sagle grid cells tap register kartat ka ani don kiwa adhik fingers/gestures detect hotat ka.", "Ha user-guided touch response check aahe; display panel chi complete certification nahi.")
+
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(auditText("Touch coverage grid"), style = MaterialTheme.typography.titleMedium)
-                Text(auditText("Tap each square. Coverage is based on your touch input, not automatic panel certification."))
+                Row(verticalAlignment = Alignment.CenterVertically) { Text(auditText("Touch coverage grid"), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium); DiagnosticInfo(stringResource(R.string.touch_grid_instructions)) }
+                Text(stringResource(R.string.touch_grid_instructions), style = MaterialTheme.typography.bodySmall)
                 Button(onClick = { showFullTouchGrid = true }, modifier = Modifier.fillMaxWidth()) { Text(auditText("Open full-screen Touch Grid (30)")) }
                 Box(
                     Modifier.fillMaxWidth().height(230.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(10.dp))
@@ -303,7 +299,7 @@ fun AdvancedTouchDiagnostics() {
         }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(auditText("Multi-touch and gesture pad"), style = MaterialTheme.typography.titleMedium)
+                Row(verticalAlignment = Alignment.CenterVertically) { Text(auditText("Multi-touch and gesture pad"), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium); DiagnosticInfo(stringResource(R.string.multitouch_instructions)) }
                 Text(auditText("Use two or more fingers together, then pinch, spread or rotate."))
                 Box(
                     Modifier.fillMaxWidth().height(180.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(10.dp))
