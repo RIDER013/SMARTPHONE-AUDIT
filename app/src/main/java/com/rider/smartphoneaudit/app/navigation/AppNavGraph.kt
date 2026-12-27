@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.HomeRepairService
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.*
@@ -62,6 +63,7 @@ private data class AuditShortcut(val title: String, val detail: String, val icon
 fun AppNavGraph(screens: Map<String, ModuleScreen>, settingsRepository: SettingsRepository, database: AuditDatabase) {
     val navController = rememberNavController()
     val current = navController.currentBackStackEntryAsState().value?.destination?.route ?: AppDestination.startRoute
+    val isSquareBot = current == "square_ai_bot"
     val settingsFlow = remember(settingsRepository) { settingsRepository.settings }
     val settings by settingsFlow.collectAsState(initial = com.rider.smartphoneaudit.core.data.AppSettings())
     val scope = rememberCoroutineScope()
@@ -80,8 +82,9 @@ fun AppNavGraph(screens: Map<String, ModuleScreen>, settingsRepository: Settings
     val isDark = settings.theme != "LIGHT"
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = if (isSquareBot) Color.Black else MaterialTheme.colorScheme.background,
         topBar = {
+            if (!isSquareBot) {
             Row(
                 Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)
                     .padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 7.dp),
@@ -113,13 +116,18 @@ fun AppNavGraph(screens: Map<String, ModuleScreen>, settingsRepository: Settings
                         Spacer(Modifier.width(5.dp))
                         Text(if (isDark) stringResource(R.string.theme_light) else stringResource(R.string.theme_dark), style = MaterialTheme.typography.labelSmall)
                     }
+                    IconButton(onClick = { navController.navigate("square_ai_bot") { launchSingleTop = true } }, modifier = Modifier.size(34.dp)) {
+                        Icon(Icons.Default.SmartToy, contentDescription = "Square AI Bot", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     IconButton(onClick = { navController.navigate(AppDestination.SETTINGS_QUALITY.route) { launchSingleTop = true } }, modifier = Modifier.size(34.dp)) {
                         Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.nav_settings), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
+            }
         },
         bottomBar = {
+            if (!isSquareBot) {
             Row(
                 Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)
                     .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
@@ -147,9 +155,10 @@ fun AppNavGraph(screens: Map<String, ModuleScreen>, settingsRepository: Settings
                     }
                 }
             }
+            }
         }
     ) { padding ->
-        NavHost(navController = navController, startDestination = AppDestination.startRoute, modifier = Modifier.padding(padding), enterTransition = { EnterTransition.None }, exitTransition = { ExitTransition.None }, popEnterTransition = { EnterTransition.None }, popExitTransition = { ExitTransition.None }) {
+        NavHost(navController = navController, startDestination = AppDestination.startRoute, modifier = if (isSquareBot) Modifier.fillMaxSize() else Modifier.padding(padding), enterTransition = { EnterTransition.None }, exitTransition = { ExitTransition.None }, popEnterTransition = { EnterTransition.None }, popExitTransition = { ExitTransition.None }) {
             composable(AppDestination.DASHBOARD.route) {
                 AuditHomeScreen(database) { requested ->
                     val route = when {
@@ -161,6 +170,7 @@ fun AppNavGraph(screens: Map<String, ModuleScreen>, settingsRepository: Settings
                     else navController.navigate(route) { launchSingleTop = true }
                 }
             }
+            composable("square_ai_bot") { SquareAiBotScreen() }
             composable("rider_test_assistant") {
                 RiderTestAssistantScreen(database, LocalContext.current) { requested ->
                     val target = AppDestination.resolve(requested)
