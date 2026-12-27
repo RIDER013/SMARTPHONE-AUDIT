@@ -53,9 +53,11 @@ fun SquareAiBotScreen() {
                 Lifecycle.Event.ON_PAUSE -> {
                     botWebView?.evaluateJavascript("window.pauseBot && window.pauseBot();", null)
                     botWebView?.onPause()
+                    botWebView?.pauseTimers()
                 }
                 Lifecycle.Event.ON_RESUME -> {
                     botWebView?.onResume()
+                    botWebView?.resumeTimers()
                     botWebView?.evaluateJavascript("window.resumeBot && window.resumeBot();", null)
                 }
                 else -> Unit

@@ -668,4 +668,5 @@
     <string name="inspection_section_connectivity">Connectivity diagnostics</string>
     <string name="inspection_section_camera_mic">Camera and microphone</string>
     <string name="inspection_section_touch">Touch diagnostics</string>
+    <string name="square_ai_bot">Open Square AI Bot</string>
 </resources>

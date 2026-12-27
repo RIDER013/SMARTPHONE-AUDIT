@@ -205,10 +205,14 @@ body{display:grid;place-items:center;touch-action:manipulation}
     timers.forEach(clearTimeout);timers=[];
     if(expressionTimer){clearTimeout(expressionTimer);expressionTimer=0;}
     if(spinFallback){clearTimeout(spinFallback);spinFallback=0;}
+    bot.classList.remove("spinning");
+    if(current==="spin")clearExpression();
+    if(document.getAnimations)document.getAnimations().forEach(function(animation){animation.pause();});
   };
   window.resumeBot=function(){
     if(!paused)return;
     paused=false;
+    if(document.getAnimations)document.getAnimations().forEach(function(animation){animation.play();});
     start();
   };
   document.addEventListener("visibilitychange",function(){

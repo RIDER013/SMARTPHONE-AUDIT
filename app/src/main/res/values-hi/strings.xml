@@ -668,4 +668,5 @@
     <string name="inspection_section_connectivity">कनेक्टिविटी जाँच</string>
     <string name="inspection_section_camera_mic">कैमरा और माइक्रोफ़ोन</string>
     <string name="inspection_section_touch">टच जाँच</string>
+    <string name="square_ai_bot">स्क्वायर एआई बॉट खोलें</string>
 </resources>

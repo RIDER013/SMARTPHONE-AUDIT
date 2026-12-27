@@ -117,7 +117,7 @@ fun AppNavGraph(screens: Map<String, ModuleScreen>, settingsRepository: Settings
                         Text(if (isDark) stringResource(R.string.theme_light) else stringResource(R.string.theme_dark), style = MaterialTheme.typography.labelSmall)
                     }
                     IconButton(onClick = { navController.navigate("square_ai_bot") { launchSingleTop = true } }, modifier = Modifier.size(34.dp)) {
-                        Icon(Icons.Default.SmartToy, contentDescription = "Square AI Bot", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(Icons.Default.SmartToy, contentDescription = stringResource(R.string.square_ai_bot), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     IconButton(onClick = { navController.navigate(AppDestination.SETTINGS_QUALITY.route) { launchSingleTop = true } }, modifier = Modifier.size(34.dp)) {
                         Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.nav_settings), tint = MaterialTheme.colorScheme.onSurfaceVariant)
