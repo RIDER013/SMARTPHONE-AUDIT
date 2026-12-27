@@ -1,9 +1,14 @@
 package com.rider.smartphoneaudit.app.navigation
 
 import android.os.Build
+import android.view.View
+import android.view.WindowManager
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -33,8 +38,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -292,60 +300,63 @@ private fun DisplayUniformityDialog(onClose: () -> Unit) {
 private fun TouchGridDialog(onClose: () -> Unit) {
     var touched by remember { mutableStateOf(setOf<Int>()) }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-            LazyVerticalGrid(columns = GridCells.Fixed(5), modifier = Modifier.weight(1f).fillMaxWidth()) {
-                items((1..30).toList()) { cell ->
-                    Box(Modifier.fillMaxWidth().aspectRatio(1f).border(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                        .background(if (cell in touched) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.surface)
-                        .clickable { touched = touched + cell }, contentAlignment = Alignment.Center) {
-                        Text(cell.toString(), color = if (cell in touched) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onSurfaceVariant)
+        val dialogView = LocalView.current
+        val dialogWindow = (dialogView.parent as? DialogWindowProvider)?.window
+        val oldSystemUi = dialogWindow?.decorView?.systemUiVisibility ?: 0
+        SideEffect {
+            dialogWindow?.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+            dialogWindow?.decorView?.systemUiVisibility =
+                View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+        }
+        DisposableEffect(dialogWindow) {
+            onDispose { dialogWindow?.decorView?.systemUiVisibility = oldSystemUi }
+        }
+        Column(Modifier.fillMaxSize().background(Color.Black).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Touch Grid (30) · ${touched.size}/30", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                TextButton(onClick = onClose) { Text("Exit", color = Color.White) }
+            }
+            Box(
+                Modifier.weight(1f).fillMaxWidth().background(Color(0xFF222222))
+                    .pointerInput(Unit) {
+                        awaitEachGesture {
+                            awaitFirstDown()
+                            do {
+                                val event = awaitPointerEvent()
+                                event.changes.filter { it.pressed }.forEach { change ->
+                                    val col = (change.position.x / (size.width / 5f)).toInt().coerceIn(0, 4)
+                                    val row = (change.position.y / (size.height / 6f)).toInt().coerceIn(0, 5)
+                                    touched = touched + (row * 5 + col + 1)
+                                }
+                            } while (event.changes.any { it.pressed })
+                        }
+                    }
+            ) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val cellW = size.width / 5f
+                    val cellH = size.height / 6f
+                    for (row in 0 until 6) for (col in 0 until 5) {
+                        val id = row * 5 + col + 1
+                        drawRect(
+                            color = if (id in touched) Color(0xFF279B69) else Color(0xFF303030),
+                            topLeft = androidx.compose.ui.geometry.Offset(col * cellW, row * cellH),
+                            size = androidx.compose.ui.geometry.Size(cellW, cellH)
+                        )
+                        drawRect(
+                            Color.White.copy(alpha = 0.8f),
+                            androidx.compose.ui.geometry.Offset(col * cellW, row * cellH),
+                            androidx.compose.ui.geometry.Size(cellW, cellH),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx())
+                        )
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.85f)).padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                Text(touched.size.toString() + " / 30", color = Color.White, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.width(18.dp))
-                Text("Reset", color = Color.White, modifier = Modifier.clickable { touched = emptySet() }.padding(8.dp))
-                Text("Exit", color = Color.Black, modifier = Modifier.background(Color.White, RoundedCornerShape(2.dp)).clickable { onClose() }.padding(horizontal = 12.dp, vertical = 7.dp), fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Marked: ${touched.size}/30", color = Color.White)
+                TextButton(onClick = { touched = emptySet() }) { Text("Reset", color = Color.White) }
+                TextButton(onClick = onClose) { Text("Exit", color = Color.White) }
             }
         }
     }
-}
-
-@Composable
-private fun ShortcutTestScreen(testId: String) {
-    val context = LocalContext.current
-    var openDialog by remember { mutableStateOf(true) }
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(
-            when (testId) {
-                "display" -> "Display colour test"
-                "touch" -> "Touch Grid (30)"
-                "camera" -> "Camera diagnostics"
-                "audio" -> "Audio and microphone diagnostics"
-                "sensors" -> "Sensors and battery diagnostics"
-                else -> "Connectivity diagnostics"
-            },
-            style = MaterialTheme.typography.headlineSmall
-        )
-        when (testId) {
-            "camera" -> CameraMicrophoneDiagnostics(context, "camera")
-            "audio" -> {
-                AdditionalHardwareDiagnostics(context)
-                CameraMicrophoneDiagnostics(context, "audio")
-            }
-            "sensors" -> {
-                BatteryChargingDiagnostics(context)
-                AdditionalHardwareDiagnostics(context)
-            }
-            "connectivity" -> ConnectivityDiagnostics(context)
-            "display" -> {
-                Text("Full-screen black, white, red, green and blue display check.")
-                Button(onClick = { openDialog = true }) { Text("Start display test") }
-            }
-            "touch" -> AdvancedTouchDiagnostics()
-            else -> Text("Select a test from the Audit home screen.")
-        }
-    }
-    if (openDialog && testId == "display") DisplayUniformityDialog { openDialog = false }
 }
