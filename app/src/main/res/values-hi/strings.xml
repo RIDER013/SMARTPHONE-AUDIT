@@ -422,6 +422,9 @@
     <string name="pdf_report_no_measurement">कोई माप दर्ज नहीं</string>
     <string name="pdf_report_no_notes">कोई नोट शामिल नहीं</string>
     <string name="pdf_report_qr">ऑफलाइन रिपोर्ट संदर्भ के लिए स्कैन करें</string>
+    <string name="pdf_report_passed">पास</string>
+    <string name="pdf_report_failed">असफल</string>
+    <string name="pdf_report_skipped">छोड़ा गया</string>
     <string name="pdf_report_unavailable">अनुपलब्ध</string>
     <string name="pdf_report_not_tested">जांच नहीं हुई</string>
     <string name="pdf_report_measured">मापा गया</string>
