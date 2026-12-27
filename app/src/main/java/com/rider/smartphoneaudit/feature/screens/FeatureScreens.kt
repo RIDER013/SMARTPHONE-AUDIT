@@ -64,13 +64,14 @@ fun DashboardScreen(db: AuditDatabase, navigate: (String) -> Unit) {
     val sessions by db.inspectionDao().observeAll().collectAsState(initial = emptyList())
     val devices by db.deviceDao().observeAll().collectAsState(initial = emptyList())
     val records by db.auditTestRecordDao().observeAll().collectAsState(initial = emptyList())
-    val measured = records.count { it.status == "MEASURED" }
-    val guided = records.count { it.status == "GUIDED" }
+    val passed = records.count { it.status == "PASS" || it.status == "MEASURED" || it.status == "GUIDED" }
+    val failed = records.count { it.status == "FAIL" || it.status == "FAILED" || it.status == "CRITICAL" }
+    val skipped = records.count { it.status == "SKIPPED" }
     val inconclusive = records.count { it.status == "INCONCLUSIVE" }
     val unavailable = records.count { it.status == "UNAVAILABLE" }
     val notTested = records.count { it.status == "NOT_TESTED" }
     val applicable = records.count { it.status != "UNAVAILABLE" }
-    val attempted = records.count { it.status != "UNAVAILABLE" && it.status != "NOT_TESTED" }
+    val attempted = records.count { it.status != "UNAVAILABLE" && it.status != "NOT_TESTED" && it.status != "SKIPPED" }
     val completion = if (applicable == 0) 0 else (attempted * 100 / applicable)
     val incompleteSessions = sessions.count { !it.isCompleted }
     val findings = remember(records) { records.map(SmartIntelligenceEngine::analyze) }
@@ -79,7 +80,7 @@ fun DashboardScreen(db: AuditDatabase, navigate: (String) -> Unit) {
     AuditPage(stringResource(R.string.dashboard_title), stringResource(R.string.dashboard_subtitle), navigate) {
         AuditCard(stringResource(R.string.this_device), "${Build.MANUFACTURER} ${Build.MODEL}\nAndroid ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}")
         AuditCard(stringResource(R.string.inspection_history), stringResource(R.string.saved_sessions_profiles, sessions.size, devices.size))
-        AuditCard(stringResource(R.string.dashboard_evidence_summary), stringResource(R.string.dashboard_evidence_counts, measured, guided, inconclusive, unavailable, notTested))
+        AuditCard(stringResource(R.string.dashboard_evidence_summary), "Passed: $passed · Failed: $failed · Skipped: $skipped\nInconclusive: $inconclusive · Unavailable: $unavailable · Not tested: $notTested")
         AuditCard(stringResource(R.string.dashboard_recorded_progress), stringResource(R.string.dashboard_completion, attempted, applicable, completion))
         AuditCard(stringResource(R.string.dashboard_component_health), stringResource(R.string.dashboard_component_health_summary, findings.map { it.component }.distinct().size, attentionCount, criticalCount))
         findings.groupBy { it.component }.toSortedMap().forEach { (component, items) ->
