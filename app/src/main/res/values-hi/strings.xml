@@ -654,4 +654,18 @@
     <string name="assistant_inconclusive_label">अनिर्णायक</string>
     <string name="assistant_not_tested_label">जांच नहीं हुई</string>
     <string name="assistant_step_counter">%1$s · चरण %2$d में से %3$d</string>
+
+    <string name="tap_hint_start">पूर्ण ऑडिट शुरू करने के लिए यहाँ टैप करें</string>
+    <string name="tap_hint_action">यह जाँच चलाने के लिए इस बटन पर टैप करें</string>
+    <string name="tap_hint_answer">परिणाम दर्ज करने के लिए हाँ या नहीं चुनें</string>
+    <string name="history_title">इतिहास</string>
+    <string name="history_counts">%1$d पास · %2$d फेल · %3$d छोड़े गए</string>
+    <string name="history_results_title">जाँच के परिणाम</string>
+    <string name="history_no_results">इस सत्र के लिए कोई जाँच परिणाम सेव नहीं है।</string>
+    <string name="history_result_line">%1$s · %2$s</string>
+    <string name="inspection_section_battery">बैटरी जाँच</string>
+    <string name="inspection_section_hardware">हार्डवेयर जाँच</string>
+    <string name="inspection_section_connectivity">कनेक्टिविटी जाँच</string>
+    <string name="inspection_section_camera_mic">कैमरा और माइक्रोफ़ोन</string>
+    <string name="inspection_section_touch">टच जाँच</string>
 </resources>

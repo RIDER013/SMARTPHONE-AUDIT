@@ -654,4 +654,18 @@
     <string name="assistant_inconclusive_label">Inconclusive</string>
     <string name="assistant_not_tested_label">Not tested</string>
     <string name="assistant_step_counter">%1$s · Step %2$d of %3$d</string>
+
+    <string name="tap_hint_start">Tap here to start the full audit</string>
+    <string name="tap_hint_action">Tap this button to run the current check</string>
+    <string name="tap_hint_answer">Choose Yes or No to record your result</string>
+    <string name="history_title">History</string>
+    <string name="history_counts">%1$d passed · %2$d failed · %3$d skipped</string>
+    <string name="history_results_title">Test results</string>
+    <string name="history_no_results">No test results are saved for this session.</string>
+    <string name="history_result_line">%1$s · %2$s</string>
+    <string name="inspection_section_battery">Battery diagnostics</string>
+    <string name="inspection_section_hardware">Hardware diagnostics</string>
+    <string name="inspection_section_connectivity">Connectivity diagnostics</string>
+    <string name="inspection_section_camera_mic">Camera and microphone</string>
+    <string name="inspection_section_touch">Touch diagnostics</string>
 </resources>

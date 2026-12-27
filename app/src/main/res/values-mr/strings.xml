@@ -654,4 +654,18 @@
     <string name="assistant_inconclusive_label">अनिर्णित</string>
     <string name="assistant_not_tested_label">चाचणी झाली नाही</string>
     <string name="assistant_step_counter">%1$s · %3$d पैकी पायरी %2$d</string>
+
+    <string name="tap_hint_start">पूर्ण ऑडिट सुरू करण्यासाठी येथे टॅप करा</string>
+    <string name="tap_hint_action">ही चाचणी सुरू करण्यासाठी या बटणावर टॅप करा</string>
+    <string name="tap_hint_answer">निकाल नोंदवण्यासाठी होय किंवा नाही निवडा</string>
+    <string name="history_title">इतिहास</string>
+    <string name="history_counts">%1$d उत्तीर्ण · %2$d अयशस्वी · %3$d वगळले</string>
+    <string name="history_results_title">चाचणीचे निकाल</string>
+    <string name="history_no_results">या सत्रासाठी कोणतेही चाचणी निकाल जतन केलेले नाहीत.</string>
+    <string name="history_result_line">%1$s · %2$s</string>
+    <string name="inspection_section_battery">बॅटरी तपासणी</string>
+    <string name="inspection_section_hardware">हार्डवेअर तपासणी</string>
+    <string name="inspection_section_connectivity">कनेक्टिव्हिटी तपासणी</string>
+    <string name="inspection_section_camera_mic">कॅमेरा आणि मायक्रोफोन</string>
+    <string name="inspection_section_touch">टच तपासणी</string>
 </resources>
