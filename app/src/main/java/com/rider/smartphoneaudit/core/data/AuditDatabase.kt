@@ -45,7 +45,9 @@ data class InspectionSessionEntity(
     val notes: String = "",
     val isCompleted: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
-    val completedAt: Long? = null
+    val completedAt: Long? = null,
+    @ColumnInfo(defaultValue = "0") val assistantIndex: Int = 0,
+    @ColumnInfo(defaultValue = "0") val assistantPaused: Boolean = false
 )
 
 @Entity(tableName = "audit_test_records")
@@ -173,6 +175,7 @@ interface AuditTestRecordDao {
     @Query("SELECT * FROM audit_test_records WHERE inspectionId = :inspectionId ORDER BY timestamp") suspend fun getForInspection(inspectionId: Long): List<AuditTestRecordEntity>
     @Query("SELECT * FROM audit_test_records") suspend fun getAll(): List<AuditTestRecordEntity>
     @Query("SELECT * FROM audit_test_records ORDER BY timestamp DESC") fun observeAll(): Flow<List<AuditTestRecordEntity>>
+    @Query("DELETE FROM audit_test_records WHERE inspectionId = :inspectionId AND testId = :testId") suspend fun deleteForTest(inspectionId: Long, testId: String)
     @Query("DELETE FROM audit_test_records WHERE inspectionId = :inspectionId") suspend fun deleteForInspection(inspectionId: Long)
     @Query("DELETE FROM audit_test_records") suspend fun deleteAll()
 }
@@ -239,7 +242,7 @@ interface RetestReminderDao {
     entities = [CustomerEntity::class, DeviceEntity::class, InspectionSessionEntity::class,
         AuditTestRecordEntity::class, RepairRecordEntity::class, TechnicianNoteEntity::class,
         ReportRecordEntity::class, ComparisonRecordEntity::class, RetestReminderEntity::class],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 abstract class AuditDatabase : RoomDatabase() {
@@ -276,12 +279,19 @@ abstract class AuditDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE inspection_sessions ADD COLUMN assistantIndex INTEGER NOT NULL DEFAULT 0")
+                database.execSQL("ALTER TABLE inspection_sessions ADD COLUMN assistantPaused INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         @Volatile private var INSTANCE: AuditDatabase? = null
         fun getInstance(context: Context): AuditDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext, AuditDatabase::class.java, "smartphone_audit.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { INSTANCE = it }
             }
     }
 }
