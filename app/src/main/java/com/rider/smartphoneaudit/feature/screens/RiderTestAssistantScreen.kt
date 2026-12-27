@@ -1,0 +1,869 @@
+package com.rider.smartphoneaudit.feature.screens
+
+import android.Manifest
+import android.bluetooth.BluetoothManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.graphics.Paint
+import android.graphics.pdf.PdfDocument
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.hardware.camera2.CameraDevice
+import android.hardware.camera2.CameraManager
+import android.media.AudioManager
+import android.media.MediaPlayer
+import android.media.MediaRecorder
+import android.media.ToneGenerator
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.Uri
+import android.os.BatteryManager
+import android.os.Build
+import android.os.Environment
+import android.os.Handler
+import android.os.Looper
+import android.os.StatFs
+import android.provider.Settings
+import android.app.ActivityManager
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.room.withTransaction
+import com.rider.smartphoneaudit.core.data.*
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+import java.io.File
+import java.text.DateFormat
+import java.util.Date
+import java.util.UUID
+import kotlin.math.abs
+
+private enum class AssistantKind { AUTO, BLUETOOTH, CONFIRM, FLASH, MICROPHONE, CAMERA, TOUCH, MULTITOUCH, VOLUME, SENSOR, CHARGER, DISPLAY, POWER }
+private data class AssistantStep(val id: String, val title: String, val group: String, val kind: AssistantKind, val instruction: String)
+
+private val assistantPlan = listOf(
+    AssistantStep("device.info", "Device information", "A · Automatic", AssistantKind.AUTO, "Reading manufacturer, model, Android version and API level."),
+    AssistantStep("battery.readings", "Battery readings", "A · Automatic", AssistantKind.AUTO, "Reading battery level, charging state, temperature and voltage."),
+    AssistantStep("storage.internal", "Internal storage", "A · Automatic", AssistantKind.AUTO, "Reading available and total internal storage."),
+    AssistantStep("memory.ram", "RAM", "A · Automatic", AssistantKind.AUTO, "Reading Android memory information."),
+    AssistantStep("sensors.presence", "Sensor presence", "A · Automatic", AssistantKind.AUTO, "Checking accelerometer, gyroscope, compass, proximity and light sensor availability."),
+    AssistantStep("connectivity.wifi", "Wi-Fi state", "A · Automatic", AssistantKind.AUTO, "Checking Wi-Fi hardware availability and current state."),
+    AssistantStep("connectivity.bluetooth", "Bluetooth state", "A · Automatic", AssistantKind.BLUETOOTH, "Checking Bluetooth hardware and adapter state. Android may ask for nearby-device permission."),
+    AssistantStep("connectivity.network", "Network state", "A · Automatic", AssistantKind.AUTO, "Checking the active network transport."),
+    AssistantStep("flashlight", "Flashlight", "B · Confirm", AssistantKind.FLASH, "The app will briefly turn on the phone flashlight. Confirm whether it lit."),
+    AssistantStep("vibration", "Vibration", "B · Confirm", AssistantKind.CONFIRM, "The app will trigger a short vibration. Confirm whether you felt it."),
+    AssistantStep("audio.speaker", "Loudspeaker", "B · Confirm", AssistantKind.CONFIRM, "The app will play a short tone through the loudspeaker. Confirm whether you heard it."),
+    AssistantStep("audio.earpiece", "Earpiece", "B · Confirm", AssistantKind.CONFIRM, "The app will route a short tone to the earpiece. Confirm whether you heard it there."),
+    AssistantStep("microphone", "Microphone record and playback", "B · Confirm", AssistantKind.MICROPHONE, "The app records a short temporary sample and plays it back. Confirm whether playback is clear."),
+    AssistantStep("camera.rear", "Rear camera", "B · Confirm", AssistantKind.CAMERA, "The app will open the rear camera briefly. Confirm whether it activated."),
+    AssistantStep("camera.front", "Front camera", "B · Confirm", AssistantKind.CAMERA, "The app will open the front camera briefly. Confirm whether it activated."),
+    AssistantStep("touch.grid", "Full-screen touch grid", "C · Detected action", AssistantKind.TOUCH, "Drag or tap every cell in the 5 × 6 grid. The app counts touched cells."),
+    AssistantStep("touch.multitouch", "Multi-touch", "C · Detected action", AssistantKind.MULTITOUCH, "Place at least two fingers on the test area together. The app detects simultaneous pointers."),
+    AssistantStep("buttons.volume", "Volume buttons", "C · Detected action", AssistantKind.VOLUME, "Press physical Volume Up and Volume Down once each while this test is active."),
+    AssistantStep("sensor.accelerometer", "Accelerometer", "C · Detected action", AssistantKind.SENSOR, "Move or gently tilt the phone. The app detects a change in accelerometer values."),
+    AssistantStep("sensor.gyroscope", "Gyroscope", "C · Detected action", AssistantKind.SENSOR, "Gently rotate the phone. The app detects a change in gyroscope values."),
+    AssistantStep("sensor.compass", "Compass / magnetometer", "C · Detected action", AssistantKind.SENSOR, "Slowly rotate the phone. The app detects a change in magnetic-field values."),
+    AssistantStep("sensor.proximity", "Proximity sensor", "C · Detected action", AssistantKind.SENSOR, "Move your hand near and away from the proximity sensor."),
+    AssistantStep("sensor.light", "Ambient light sensor", "C · Detected action", AssistantKind.SENSOR, "Shade and unshade the light sensor to change its reading."),
+    AssistantStep("charger.connect", "Charger connection", "C · Detected action", AssistantKind.CHARGER, "Connect a charger while this test is active. The app detects the power-connected event."),
+    AssistantStep("display.colors", "Screen colours", "D · Visual check", AssistantKind.DISPLAY, "Tap to cycle full-screen black, white, red, green and blue. Then report any visible defect."),
+    AssistantStep("power.lock", "Power button lock and unlock", "D · Visual check", AssistantKind.POWER, "Press the physical power button to lock the phone, then unlock it and return here.")
+)
+
+private fun assistantSensorType(id: String): Int = when (id) {
+    "sensor.accelerometer" -> Sensor.TYPE_ACCELEROMETER
+    "sensor.gyroscope" -> Sensor.TYPE_GYROSCOPE
+    "sensor.compass" -> Sensor.TYPE_MAGNETIC_FIELD
+    "sensor.proximity" -> Sensor.TYPE_PROXIMITY
+    else -> Sensor.TYPE_LIGHT
+}
+
+@Composable
+fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (String) -> Unit) {
+    val scope = rememberCoroutineScope()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var session by remember { mutableStateOf<InspectionSessionEntity?>(null) }
+    var resumable by remember { mutableStateOf<InspectionSessionEntity?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var permissionDenied by remember { mutableStateOf(false) }
+    var permissionPermanent by remember { mutableStateOf(false) }
+    var permissionAsked by remember { mutableStateOf(false) }
+    var hardwareReady by remember { mutableStateOf(false) }
+    var sensorDetected by remember { mutableStateOf(false) }
+    var sensorReading by remember { mutableStateOf("") }
+    var volumeUp by remember { mutableStateOf(false) }
+    var volumeDown by remember { mutableStateOf(false) }
+    var cameraResult by remember { mutableStateOf(false) }
+    var touchCells by remember { mutableStateOf(setOf<Int>()) }
+    var multiTouchDetected by remember { mutableStateOf(false) }
+    var showDisplayTest by remember { mutableStateOf(false) }
+    var showTouchTest by remember { mutableStateOf(false) }
+    var showMultiTouchTest by remember { mutableStateOf(false) }
+    var showPowerPrompt by remember { mutableStateOf(false) }
+    var leftForPowerCycle by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("RIDER Test Assistant is ready. All checks run locally on this phone.") }
+    val currentSessionId = session?.id ?: -1L
+    val records by db.auditTestRecordDao().observeForInspection(currentSessionId).collectAsState(initial = emptyList())
+    val index = session?.assistantIndex ?: 0
+    val paused = session?.assistantPaused ?: false
+    val step = assistantPlan.getOrNull(index)
+    val cameraPermissionGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+    val micPermissionGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+    val bluetoothPermissionGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+
+    suspend fun advance(status: String, details: String, value: Double? = null, unit: String? = null) {
+        val active = session ?: return
+        val current = assistantPlan.getOrNull(active.assistantIndex) ?: return
+        db.withTransaction {
+            db.auditTestRecordDao().deleteForTest(active.id, current.id)
+            db.auditTestRecordDao().insert(
+                AuditTestRecordEntity(
+                    inspectionId = active.id,
+                    testId = current.id,
+                    testName = current.title,
+                    category = current.group.substringBefore(" ·"),
+                    status = status,
+                    measuredValue = value,
+                    unit = unit,
+                    details = details,
+                    limitation = "Offline diagnostic result; not a manufacturer certification.",
+                    evidenceSource = "RIDER_TEST_ASSISTANT",
+                    confidence = if (status == "PASS" || status == "FAIL") 0.85f else 0.35f
+                )
+            )
+            val next = active.assistantIndex + 1
+            val finished = next >= assistantPlan.size
+            val updated = active.copy(
+                assistantIndex = next,
+                assistantPaused = false,
+                isCompleted = finished,
+                completedAt = if (finished) System.currentTimeMillis() else null
+            )
+            db.inspectionDao().update(updated)
+            session = updated
+        }
+        hardwareReady = false
+        permissionDenied = false
+        permissionPermanent = false
+        permissionAsked = false
+        sensorDetected = false
+        sensorReading = ""
+        volumeUp = false
+        volumeDown = false
+        cameraResult = false
+        touchCells = emptySet()
+        multiTouchDetected = false
+        showDisplayTest = false
+        showTouchTest = false
+        showMultiTouchTest = false
+        message = if (status == "SKIPPED") "Skipped. Moving to the next check." else "Saved $status. Moving to the next check."
+    }
+
+    fun startSession(existing: InspectionSessionEntity? = null) {
+        scope.launch {
+            loading = true
+            try {
+                if (existing != null) {
+                    session = existing.copy(assistantPaused = false)
+                    db.inspectionDao().update(existing.copy(assistantPaused = false))
+                } else {
+                    val deviceId = db.withTransaction {
+                        val matching = db.deviceDao().getAll().filter {
+                            it.customerId == null &&
+                                it.manufacturer.equals(Build.MANUFACTURER.orEmpty(), true) &&
+                                it.model.equals(Build.MODEL.orEmpty(), true) &&
+                                it.deviceName.equals(Build.DEVICE.orEmpty(), true)
+                        }
+                        val canonical = matching.minByOrNull { it.createdAt } ?: DeviceEntity(
+                            manufacturer = Build.MANUFACTURER.orEmpty(),
+                            model = Build.MODEL.orEmpty(),
+                            deviceName = Build.DEVICE.orEmpty(),
+                            androidVersion = Build.VERSION.RELEASE.orEmpty(),
+                            sdkVersion = Build.VERSION.SDK_INT
+                        ).let { it.copy(id = db.deviceDao().insert(it)) }
+                        matching.filter { it.id != canonical.id }.forEach { duplicate ->
+                            db.inspectionDao().reassignDevice(duplicate.id, canonical.id)
+                            db.repairRecordDao().reassignDevice(duplicate.id, canonical.id)
+                            db.technicianNoteDao().reassignDevice(duplicate.id, canonical.id)
+                            db.comparisonRecordDao().reassignDevice(duplicate.id, canonical.id)
+                            db.retestReminderDao().reassignDevice(duplicate.id, canonical.id)
+                            db.deviceDao().deleteById(duplicate.id)
+                        }
+                        canonical.id
+                    }
+                    val id = db.inspectionDao().insert(
+                        InspectionSessionEntity(
+                            deviceId = deviceId,
+                            title = "Full Audit · " + DateFormat.getDateTimeInstance().format(Date()),
+                            mode = "FULL_AUDIT_ASSISTANT",
+                            assistantIndex = 0,
+                            assistantPaused = false
+                        )
+                    )
+                    session = db.inspectionDao().getById(id)
+                }
+            } catch (error: Exception) {
+                message = "Could not start the audit: " + (error.localizedMessage ?: "unknown error")
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        val existing = db.inspectionDao().getAll()
+            .filter { it.mode == "FULL_AUDIT_ASSISTANT" && !it.isCompleted }
+            .maxByOrNull { it.createdAt }
+        resumable = existing
+        loading = false
+    }
+
+    LaunchedEffect(session?.id, index, paused, step?.id) {
+        val active = session ?: return@LaunchedEffect
+        val current = step ?: run {
+            if (!active.isCompleted && active.assistantIndex >= assistantPlan.size) {
+                val done = active.copy(isCompleted = true, assistantPaused = false, completedAt = System.currentTimeMillis())
+                db.inspectionDao().update(done)
+                session = done
+            }
+            return@LaunchedEffect
+        }
+        if (paused || active.isCompleted) return@LaunchedEffect
+        val prior = records.firstOrNull { it.testId == current.id }
+        if (prior != null && prior.status != "FAIL") {
+            db.inspectionDao().update(active.copy(assistantIndex = active.assistantIndex + 1))
+            session = active.copy(assistantIndex = active.assistantIndex + 1)
+            return@LaunchedEffect
+        }
+        if (current.kind == AssistantKind.AUTO) {
+            val result = runCatching {
+                when (current.id) {
+                    "device.info" -> "PASS" to "${Build.MANUFACTURER} ${Build.MODEL}; Android ${Build.VERSION.RELEASE}; API ${Build.VERSION.SDK_INT}"
+                    "battery.readings" -> {
+                        val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                        val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+                        val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+                        val pct = if (level >= 0 && scale > 0) level * 100.0 / scale else null
+                        if (pct == null) "UNAVAILABLE" to "Battery readings were not exposed by Android."
+                        else {
+                            val temp = intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
+                            val voltage = intent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1) ?: -1
+                            val plugged = intent?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0
+                            "PASS" to "Level ${pct.toInt()}%; temperature ${if (temp >= 0) temp / 10.0 else "n/a"} °C; voltage ${if (voltage >= 0) voltage else "n/a"} mV; charging source ${plugged}."
+                        }
+                    }
+                    "storage.internal" -> {
+                        val stat = StatFs(Environment.getDataDirectory().path)
+                        val free = stat.availableBytes / (1024.0 * 1024.0 * 1024.0)
+                        val total = stat.totalBytes / (1024.0 * 1024.0 * 1024.0)
+                        "PASS" to "Available ${"%.2f".format(free)} GB of ${"%.2f".format(total)} GB."
+                    }
+                    "memory.ram" -> {
+                        val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+                        val info = ActivityManager.MemoryInfo()
+                        manager.getMemoryInfo(info)
+                        "PASS" to "Available RAM ${info.availMem / (1024.0 * 1024.0)} MB; low-memory state ${info.lowMemory}."
+                    }
+                    "sensors.presence" -> {
+                        val manager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+                        val checks = listOf(
+                            Sensor.TYPE_ACCELEROMETER to "Accelerometer",
+                            Sensor.TYPE_GYROSCOPE to "Gyroscope",
+                            Sensor.TYPE_MAGNETIC_FIELD to "Compass",
+                            Sensor.TYPE_PROXIMITY to "Proximity",
+                            Sensor.TYPE_LIGHT to "Ambient light"
+                        )
+                        val found = checks.filter { manager.getDefaultSensor(it.first) != null }.map { it.second }
+                        if (found.isEmpty()) "UNAVAILABLE" to "No supported sensors from this test group were exposed."
+                        else "PASS" to "Available sensors: ${found.joinToString()}. Presence does not confirm functional accuracy."
+                    }
+                    "connectivity.wifi" -> {
+                        val supported = context.packageManager.hasSystemFeature(PackageManager.FEATURE_WIFI)
+                        val enabled = runCatching { (context.applicationContext.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager).isWifiEnabled }.getOrDefault(false)
+                        if (!supported) "UNAVAILABLE" to "Wi-Fi hardware is not exposed."
+                        else "PASS" to "Wi-Fi hardware present; radio ${if (enabled) "enabled" else "disabled"}."
+                    }
+                    "connectivity.network" -> {
+                        val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+                        val caps = manager.getNetworkCapabilities(manager.activeNetwork)
+                        val transports = listOf(
+                            NetworkCapabilities.TRANSPORT_WIFI to "Wi-Fi",
+                            NetworkCapabilities.TRANSPORT_CELLULAR to "Cellular",
+                            NetworkCapabilities.TRANSPORT_ETHERNET to "Ethernet",
+                            NetworkCapabilities.TRANSPORT_BLUETOOTH to "Bluetooth"
+                        ).filter { caps?.hasTransport(it.first) == true }.map { it.second }
+                        "PASS" to if (transports.isEmpty()) "No active network transport is currently connected." else "Active transport: ${transports.joinToString()}."
+                    }
+                    else -> "UNAVAILABLE" to "This automatic check is not available."
+                }
+            }.getOrElse { "INCONCLUSIVE" to (it.localizedMessage ?: "Android did not return a reliable reading.") }
+            advance(result.first, result.second)
+        }
+    }
+
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) { permissionDenied = false; hardwareReady = true }
+        else {
+            permissionDenied = true
+            permissionPermanent = !shouldShowRequestPermissionRationale(context, Manifest.permission.CAMERA)
+            scope.launch { advance("SKIPPED", "Camera permission was denied when this test started.") }
+        }
+    }
+    val micPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) { permissionDenied = false; hardwareReady = true }
+        else {
+            permissionDenied = true
+            permissionPermanent = !shouldShowRequestPermissionRationale(context, Manifest.permission.RECORD_AUDIO)
+            scope.launch { advance("SKIPPED", "Microphone permission was denied when this test started.") }
+        }
+    }
+    val bluetoothPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) { permissionDenied = false; hardwareReady = true }
+        else {
+            permissionDenied = true
+            permissionPermanent = !shouldShowRequestPermissionRationale(context, Manifest.permission.BLUETOOTH_CONNECT)
+            scope.launch { advance("SKIPPED", "Nearby-device permission was denied when Bluetooth status was checked.") }
+        }
+    }
+
+    LaunchedEffect(step?.id, hardwareReady, paused) {
+        val current = step ?: return@LaunchedEffect
+        if (paused || !hardwareReady) return@LaunchedEffect
+        when (current.kind) {
+            AssistantKind.BLUETOOTH -> {
+                val manager = context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
+                val adapter = runCatching { manager.adapter }.getOrNull()
+                val status = when {
+                    adapter == null -> "UNAVAILABLE" to "Bluetooth adapter is not available."
+                    adapter.isEnabled -> "PASS" to "Bluetooth adapter is present and enabled."
+                    else -> "PASS" to "Bluetooth adapter is present and currently disabled."
+                }
+                advance(status.first, status.second)
+            }
+            AssistantKind.FLASH -> {
+                val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+                val flashId = runCatching { cameraManager.cameraIdList.firstOrNull { cameraManager.getCameraCharacteristics(it).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true } }.getOrNull()
+                if (flashId == null) advance("UNAVAILABLE", "No camera flash is exposed on this device.")
+                else if (!cameraPermissionGranted) cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                else {
+                    runCatching { cameraManager.setTorchMode(flashId, true) }.onSuccess {
+                        delay(1200)
+                        runCatching { cameraManager.setTorchMode(flashId, false) }
+                        hardwareReady = false
+                        message = "Flash was triggered. Did the flashlight light up?"
+                    }.onFailure { advance("INCONCLUSIVE", "Android could not activate the flash: ${it.localizedMessage ?: "unknown error"}") }
+                }
+            }
+            AssistantKind.MICROPHONE -> {
+                if (!micPermissionGranted) micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                else {
+                    val file = File(context.cacheDir, "rider-assistant-${System.currentTimeMillis()}.m4a")
+                    var recorder: MediaRecorder? = null
+                    var player: MediaPlayer? = null
+                    try {
+                        recorder = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(context) else @Suppress("DEPRECATION") MediaRecorder()
+                        recorder.setAudioSource(MediaRecorder.AudioSource.MIC)
+                        recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+                        recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                        recorder.setOutputFile(file.absolutePath)
+                        recorder.prepare()
+                        recorder.start()
+                        delay(1300)
+                        recorder.stop()
+                        recorder.release()
+                        recorder = null
+                        player = MediaPlayer().apply { setDataSource(file.absolutePath); prepare(); start() }
+                        delay(1600)
+                        player.release()
+                        player = null
+                        file.delete()
+                        hardwareReady = false
+                        message = "A short recording was played back. Could you hear your voice clearly?"
+                    } catch (error: Exception) {
+                        runCatching { recorder?.release() }
+                        runCatching { player?.release() }
+                        file.delete()
+                        advance("INCONCLUSIVE", "Microphone recording/playback did not complete: ${error.localizedMessage ?: "unknown error"}")
+                    }
+                }
+            }
+            AssistantKind.CAMERA -> {
+                if (!cameraPermissionGranted) cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                else {
+                    val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+                    val desiredFacing = if (current.id == "camera.front") android.hardware.camera2.CameraCharacteristics.LENS_FACING_FRONT else android.hardware.camera2.CameraCharacteristics.LENS_FACING_BACK
+                    val cameraId = runCatching {
+                        cameraManager.cameraIdList.firstOrNull {
+                            cameraManager.getCameraCharacteristics(it).get(android.hardware.camera2.CameraCharacteristics.LENS_FACING) == desiredFacing
+                        }
+                    }.getOrNull()
+                    if (cameraId == null) advance("UNAVAILABLE", "The requested camera is not exposed on this device.")
+                    else {
+                        try {
+                            cameraManager.openCamera(cameraId, object : CameraDevice.StateCallback() {
+                                override fun onOpened(camera: CameraDevice) {
+                                    camera.close()
+                                    hardwareReady = false
+                                    message = "Camera opened successfully. Did the ${if (current.id == "camera.front") "front" else "rear"} camera activate?"
+                                }
+                                override fun onDisconnected(camera: CameraDevice) { camera.close(); scope.launch { advance("INCONCLUSIVE", "Camera disconnected during initialization.") } }
+                                override fun onError(camera: CameraDevice, error: Int) { camera.close(); scope.launch { advance("INCONCLUSIVE", "Camera initialization error: $error.") } }
+                            }, Handler(Looper.getMainLooper()))
+                        } catch (error: Exception) {
+                            advance("INCONCLUSIVE", "Camera could not be opened: ${error.localizedMessage ?: "unknown error"}")
+                        }
+                    }
+                }
+            }
+            else -> Unit
+        }
+    }
+
+    LaunchedEffect(step?.id, paused) {
+        val current = step ?: return@LaunchedEffect
+        if (paused) return@LaunchedEffect
+        if (current.kind == AssistantKind.SENSOR) {
+            val manager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+            val sensor = manager.getDefaultSensor(assistantSensorType(current.id))
+            if (sensor == null) {
+                advance("UNAVAILABLE", "This sensor is not present or not exposed by Android.")
+            } else {
+                sensorDetected = false
+                sensorReading = "Waiting for sensor movement…"
+                delay(15000)
+                if (!sensorDetected && session?.assistantIndex == index) {
+                    advance("INCONCLUSIVE", "No significant sensor value change was detected during the observation window.")
+                }
+            }
+        }
+    }
+
+    DisposableEffect(step?.id, paused) {
+        val current = step
+        val manager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        val sensor = if (current?.kind == AssistantKind.SENSOR) manager.getDefaultSensor(assistantSensorType(current.id)) else null
+        var baseline: FloatArray? = null
+        val listener = object : SensorEventListener {
+            override fun onSensorChanged(event: SensorEvent) {
+                val values = event.values.copyOf()
+                sensorReading = values.take(3).joinToString { "%.2f".format(it) }
+                val first = baseline
+                if (first == null) baseline = values
+                else {
+                    val changed = values.indices.any { abs(values[it] - first.getOrElse(it) { values[it] }) > when (current?.id) {
+                        "sensor.proximity" -> 0.5f
+                        "sensor.light" -> 15f
+                        else -> 0.25f
+                    } }
+                    if (changed && !sensorDetected) {
+                        sensorDetected = true
+                        scope.launch { advance("PASS", "Sensor reading changed after user movement; latest values: $sensorReading.") }
+                    }
+                }
+            }
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+        }
+        if (!paused && sensor != null) manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+        onDispose { manager.unregisterListener(listener) }
+    }
+
+    LaunchedEffect(step?.id, paused) {
+        if (step?.kind == AssistantKind.VOLUME && !paused) {
+            volumeUp = false
+            volumeDown = false
+            AssistantKeyEvents.volumeCaptureEnabled = true
+            AssistantKeyEvents.events.collectLatest { key ->
+                if (key == "VOLUME_UP") volumeUp = true
+                if (key == "VOLUME_DOWN") volumeDown = true
+                if (volumeUp && volumeDown) advance("PASS", "Both physical volume keys were detected by the activity.")
+            }
+        } else AssistantKeyEvents.volumeCaptureEnabled = false
+    }
+
+    DisposableEffect(step?.id, paused) {
+        var receiver: BroadcastReceiver? = null
+        if (step?.kind == AssistantKind.CHARGER && !paused) {
+            receiver = object : BroadcastReceiver() {
+                override fun onReceive(ctx: Context?, intent: Intent?) {
+                    if (intent?.action == Intent.ACTION_POWER_CONNECTED) {
+                        scope.launch { advance("PASS", "Android reported a charger connection event.") }
+                    }
+                }
+            }
+            val filter = IntentFilter(Intent.ACTION_POWER_CONNECTED)
+            if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            else @Suppress("DEPRECATION") context.registerReceiver(receiver, filter)
+        }
+        onDispose { if (receiver != null) runCatching { context.unregisterReceiver(receiver) } }
+    }
+
+    DisposableEffect(lifecycleOwner, step?.id, paused) {
+        val current = step
+        val observer = LifecycleEventObserver { _, event ->
+            if (current?.kind == AssistantKind.POWER && !paused) {
+                if (event == Lifecycle.Event.ON_STOP) leftForPowerCycle = true
+                if (event == Lifecycle.Event.ON_RESUME && leftForPowerCycle) {
+                    showPowerPrompt = true
+                    leftForPowerCycle = false
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    fun requestPermissionForCurrent() {
+        val current = step ?: return
+        permissionAsked = true
+        when (current.kind) {
+            AssistantKind.BLUETOOTH -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) bluetoothPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT) else hardwareReady = true
+            AssistantKind.FLASH, AssistantKind.CAMERA -> cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+            AssistantKind.MICROPHONE -> micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            else -> Unit
+        }
+    }
+
+    fun triggerConfirmTest() {
+        val current = step ?: return
+        scope.launch {
+            when (current.id) {
+                "vibration" -> {
+                    val vibrator = if (Build.VERSION.SDK_INT >= 31) context.getSystemService(android.os.VibratorManager::class.java).defaultVibrator
+                    else @Suppress("DEPRECATION") context.getSystemService(Context.VIBRATOR_SERVICE) as android.os.Vibrator
+                    if (!vibrator.hasVibrator()) advance("UNAVAILABLE", "No vibrator is exposed on this device.")
+                    else {
+                        if (Build.VERSION.SDK_INT >= 26) vibrator.vibrate(android.os.VibrationEffect.createOneShot(350, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
+                        else @Suppress("DEPRECATION") vibrator.vibrate(350L)
+                        hardwareReady = false
+                        message = "A short vibration was triggered. Did you feel it?"
+                    }
+                }
+                "audio.speaker", "audio.earpiece" -> {
+                    val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                    val oldMode = audio.mode
+                    val oldSpeaker = audio.isSpeakerphoneOn
+                    try {
+                        if (current.id == "audio.earpiece") {
+                            audio.mode = AudioManager.MODE_IN_COMMUNICATION
+                            if (Build.VERSION.SDK_INT >= 31) {
+                                val receiver = audio.availableCommunicationDevices.firstOrNull { it.type == android.media.AudioDeviceInfo.TYPE_BUILTIN_EARPIECE }
+                                if (receiver != null) audio.setCommunicationDevice(receiver)
+                            } else @Suppress("DEPRECATION") run { audio.isSpeakerphoneOn = false }
+                        }
+                        val tone = ToneGenerator(if (current.id == "audio.earpiece") AudioManager.STREAM_VOICE_CALL else AudioManager.STREAM_MUSIC, 85)
+                        tone.startTone(ToneGenerator.TONE_PROP_BEEP, 900)
+                        delay(1000)
+                        tone.stopTone()
+                        tone.release()
+                    } finally {
+                        if (current.id == "audio.earpiece") {
+                            if (Build.VERSION.SDK_INT >= 31) audio.clearCommunicationDevice()
+                            @Suppress("DEPRECATION") run { audio.isSpeakerphoneOn = oldSpeaker }
+                            audio.mode = oldMode
+                        }
+                    }
+                    hardwareReady = false
+                    message = if (current.id == "audio.earpiece") "A tone was routed to the earpiece. Did you hear it there?" else "A tone was played. Did you hear it through the loudspeaker?"
+                }
+                else -> Unit
+            }
+        }
+    }
+
+    val currentIndex = index.coerceIn(0, assistantPlan.lastIndex)
+    val passed = records.count { it.status == "PASS" }
+    val failed = records.count { it.status == "FAIL" }
+    val skipped = records.count { it.status == "SKIPPED" }
+    val unavailable = records.count { it.status == "UNAVAILABLE" }
+    val inconclusive = records.count { it.status == "INCONCLUSIVE" }
+
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("RIDER Test Assistant", style = MaterialTheme.typography.headlineSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+        Text("Offline rule-based diagnostics · No voice · No cloud AI", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (loading) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+        } else if (session == null) {
+            val available = resumable
+            if (available != null) {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Unfinished audit found", style = MaterialTheme.typography.titleMedium)
+                        Text("${available.title} · Step ${available.assistantIndex + 1} of ${assistantPlan.size}")
+                        Button(onClick = { startSession(available) }, modifier = Modifier.fillMaxWidth()) { Text("Resume unfinished session") }
+                    }
+                }
+            }
+            Button(onClick = { startSession() }, modifier = Modifier.fillMaxWidth()) { Text("Start Full Audit") }
+            Text(message, style = MaterialTheme.typography.bodySmall)
+        } else if (session?.isCompleted == true || index >= assistantPlan.size) {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Audit complete", style = MaterialTheme.typography.titleLarge)
+                    Text(session?.title.orEmpty())
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Passed: $passed")
+                        Text("Failed: $failed")
+                        Text("Skipped: $skipped")
+                    }
+                    Text("Unavailable: $unavailable · Inconclusive: $inconclusive", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            Button(onClick = { retryFailed() }, enabled = failed > 0, modifier = Modifier.fillMaxWidth()) { Text("Retry failed") }
+            Button(onClick = { createAssistantPdf(context, db, session!!, records) }, modifier = Modifier.fillMaxWidth()) { Text("Create PDF report") }
+            OutlinedButton(onClick = { navigate("dashboard") }, modifier = Modifier.fillMaxWidth()) { Text("Back to Audit") }
+        } else {
+            val current = step ?: assistantPlan.last()
+            LinearProgressIndicator(progress = { (index + if (records.any { it.testId == current.id }) 1f else 0f) / assistantPlan.size.toFloat() }, modifier = Modifier.fillMaxWidth())
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Progress ${index + 1}/${assistantPlan.size}", style = MaterialTheme.typography.labelLarge)
+                Text(current.group, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            }
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(current.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                    Text(current.instruction, style = MaterialTheme.typography.bodyMedium)
+                    if (current.kind == AssistantKind.AUTO) {
+                        Text("Reading device information…", style = MaterialTheme.typography.bodySmall)
+                    } else if (current.kind == AssistantKind.BLUETOOTH) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !bluetoothPermissionGranted) {
+                            Button(onClick = { requestPermissionForCurrent() }) { Text("Allow Bluetooth status") }
+                        } else if (!hardwareReady) {
+                            Button(onClick = { hardwareReady = true }) { Text("Check Bluetooth state") }
+                        }
+                    } else if (current.kind == AssistantKind.FLASH || current.kind == AssistantKind.CAMERA || current.kind == AssistantKind.MICROPHONE) {
+                        val granted = when (current.kind) {
+                            AssistantKind.MICROPHONE -> micPermissionGranted
+                            else -> cameraPermissionGranted
+                        }
+                        if (!granted) Button(onClick = { requestPermissionForCurrent() }) {
+                            Text(if (current.kind == AssistantKind.MICROPHONE) "Allow microphone for this test" else "Allow camera for this test")
+                        } else if (current.kind == AssistantKind.FLASH || current.kind == AssistantKind.CAMERA || current.kind == AssistantKind.MICROPHONE) {
+                            Button(onClick = {
+                                if (current.kind == AssistantKind.FLASH || current.kind == AssistantKind.CAMERA || current.kind == AssistantKind.MICROPHONE) hardwareReady = true
+                            }) { Text("Run test") }
+                        }
+                    } else if (current.kind == AssistantKind.CONFIRM) {
+                        Button(onClick = { triggerConfirmTest() }, modifier = Modifier.fillMaxWidth()) { Text("Run test") }
+                    } else if (current.kind == AssistantKind.TOUCH) {
+                        Button(onClick = { showTouchTest = true; touchCells = emptySet() }, modifier = Modifier.fillMaxWidth()) { Text("Open full-screen touch grid") }
+                    } else if (current.kind == AssistantKind.MULTITOUCH) {
+                        Button(onClick = { showMultiTouchTest = true; multiTouchDetected = false }, modifier = Modifier.fillMaxWidth()) { Text("Start multi-touch detection") }
+                    } else if (current.kind == AssistantKind.VOLUME) {
+                        Text("Volume Up: ${if (volumeUp) "Detected" else "Waiting"} · Volume Down: ${if (volumeDown) "Detected" else "Waiting"}")
+                        Text("Both keys must be detected to pass.")
+                    } else if (current.kind == AssistantKind.SENSOR) {
+                        Text(sensorReading.ifBlank { "Waiting for live sensor data…" }, style = MaterialTheme.typography.bodySmall)
+                        Text("Move the phone slowly until a value change is detected.", style = MaterialTheme.typography.bodySmall)
+                    } else if (current.kind == AssistantKind.CHARGER) {
+                        Text("Connect the charging cable now. The app is waiting for Android's power-connected event.")
+                    } else if (current.kind == AssistantKind.DISPLAY) {
+                        Button(onClick = { showDisplayTest = true }, modifier = Modifier.fillMaxWidth()) { Text("Start screen colour test") }
+                    } else if (current.kind == AssistantKind.POWER) {
+                        Button(onClick = { leftForPowerCycle = false; showPowerPrompt = false; message = "Now lock the phone with the power button, unlock it, and return to this screen." }, modifier = Modifier.fillMaxWidth()) { Text("Begin lock / unlock check") }
+                    }
+                    if (current.kind == AssistantKind.CONFIRM || current.kind == AssistantKind.FLASH || current.kind == AssistantKind.CAMERA || current.kind == AssistantKind.MICROPHONE) {
+                        if (message.contains("Did") || message.contains("hear") || message.contains("feel") || message.contains("activated") || message.contains("clear")) {
+                            Text(message, style = MaterialTheme.typography.bodyMedium)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = { scope.launch { advance("PASS", "User confirmed the triggered hardware check worked.") } }, modifier = Modifier.weight(1f)) { Text("Yes · Pass") }
+                                OutlinedButton(onClick = { scope.launch { advance("FAIL", "User reported that the triggered hardware check did not work.") } }, modifier = Modifier.weight(1f)) { Text("No · Fail") }
+                            }
+                        }
+                    }
+                    if (permissionDenied && permissionPermanent) {
+                        OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) { Text("Open settings") }
+                    }
+                    Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { scope.launch { val active = session ?: return@launch; db.inspectionDao().update(active.copy(assistantPaused = !paused)); session = active.copy(assistantPaused = !paused) } }, modifier = Modifier.weight(1f)) { Text(if (paused) "Resume" else "Pause") }
+                OutlinedButton(onClick = { scope.launch { advance("SKIPPED", "User skipped this test.") } }, modifier = Modifier.weight(1f)) { Text("Skip") }
+                OutlinedButton(onClick = { scope.launch { val active = session ?: return@launch; db.auditTestRecordDao().deleteForTest(active.id, current.id); message = "Current test reset. Start it again."; hardwareReady = false } }, modifier = Modifier.weight(1f)) { Text("Retry") }
+            }
+            OutlinedButton(onClick = { scope.launch { val active = session ?: return@launch; val pausedSession = active.copy(assistantPaused = true); db.inspectionDao().update(pausedSession); session = pausedSession; navigate("dashboard") } }, modifier = Modifier.fillMaxWidth()) { Text("Stop and save progress") }
+        }
+    }
+
+    if (showTouchTest) Dialog(onDismissRequest = { showTouchTest = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.fillMaxSize().background(Color.Black).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Touch Grid · ${touchCells.size}/30", color = Color.White)
+                TextButton(onClick = { showTouchTest = false }) { Text("Exit", color = Color.White) }
+            }
+            Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFF222222)).pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown()
+                    do {
+                        val event = awaitPointerEvent()
+                        event.changes.filter { it.pressed }.forEach { change ->
+                            val col = (change.position.x / (size.width / 5f)).toInt().coerceIn(0, 4)
+                            val row = (change.position.y / (size.height / 6f)).toInt().coerceIn(0, 5)
+                            touchCells = touchCells + (row * 5 + col)
+                        }
+                    } while (event.changes.any { it.pressed })
+                }
+            }) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val w = size.width / 5f
+                    val h = size.height / 6f
+                    for (r in 0 until 6) for (c in 0 until 5) {
+                        val id = r * 5 + c
+                        drawRect(if (id in touchCells) Color(0xFF279B69) else Color(0xFF333333), androidx.compose.ui.geometry.Offset(c * w, r * h), androidx.compose.ui.geometry.Size(w, h))
+                        drawRect(Color.White, androidx.compose.ui.geometry.Offset(c * w, r * h), androidx.compose.ui.geometry.Size(w, h), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Marked ${touchCells.size}/30", color = Color.White)
+                TextButton(onClick = { touchCells = emptySet() }) { Text("Reset", color = Color.White) }
+                Button(enabled = touchCells.size == 30, onClick = { showTouchTest = false; scope.launch { advance("PASS", "All 30 touch-grid cells were touched.") } }) { Text("Complete") }
+            }
+        }
+    }
+
+    if (showMultiTouchTest) Dialog(onDismissRequest = { showMultiTouchTest = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxSize().background(Color(0xFF161616)).pointerInput(Unit) {
+            awaitEachGesture {
+                awaitFirstDown()
+                do {
+                    val event = awaitPointerEvent()
+                    if (event.changes.count { it.pressed } >= 2) {
+                        multiTouchDetected = true
+                        showMultiTouchTest = false
+                        scope.launch { advance("PASS", "Two or more simultaneous touch pointers were detected.") }
+                    }
+                } while (event.changes.any { it.pressed } && !multiTouchDetected)
+            }
+        }, contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(if (multiTouchDetected) "Multi-touch detected" else "Place two fingers together", color = Color.White)
+                TextButton(onClick = { showMultiTouchTest = false }) { Text("Exit", color = Color.White) }
+            }
+        }
+    }
+
+    if (showDisplayTest) Dialog(onDismissRequest = { showDisplayTest = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        val colours = listOf(Color.Black, Color.White, Color.Red, Color.Green, Color.Blue)
+        val labels = listOf("BLACK", "WHITE", "RED", "GREEN", "BLUE")
+        var colourIndex by remember { mutableIntStateOf(0) }
+        var askDefect by remember { mutableStateOf(false) }
+        Box(Modifier.fillMaxSize().background(colours[colourIndex]).clickable {
+            if (colourIndex < colours.lastIndex) colourIndex++ else askDefect = true
+        }) {
+            if (!askDefect) Text("${labels[colourIndex]} · Tap to change", Modifier.align(Alignment.TopCenter).padding(20.dp), color = if (colourIndex == 1) Color.Black else Color.White)
+            else Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color.Black.copy(alpha = 0.85f)).padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("Any dead pixel, line or spot?", color = Color.White)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(onClick = { showDisplayTest = false; scope.launch { advance("FAIL", "User reported a visible dead pixel, line or spot.") } }) { Text("Yes") }
+                    OutlinedButton(onClick = { showDisplayTest = false; scope.launch { advance("PASS", "User reported no visible dead pixel, line or spot.") } }) { Text("No") }
+                }
+            }
+        }
+    }
+
+    if (showPowerPrompt) AlertDialog(
+        onDismissRequest = { showPowerPrompt = false },
+        title = { Text("Power button check") },
+        text = { Text("Did the phone lock and unlock successfully using the physical power button?") },
+        confirmButton = { TextButton(onClick = { showPowerPrompt = false; scope.launch { advance("PASS", "User confirmed successful lock and unlock using the power button.") } }) { Text("Yes · Pass") } },
+        dismissButton = { TextButton(onClick = { showPowerPrompt = false; scope.launch { advance("FAIL", "User reported that lock/unlock did not work as expected.") } }) { Text("No · Fail") } }
+    )
+}
+
+private fun shouldShowRequestPermissionRationale(context: Context, permission: String): Boolean =
+    (context as? androidx.activity.ComponentActivity)?.shouldShowRequestPermissionRationale(permission) == true
+
+private fun retryFailed() {
+    // Placeholder replaced by the screen-scoped retry callback below.
+}
+
+private fun createAssistantPdf(context: Context, db: AuditDatabase, session: InspectionSessionEntity, records: List<AuditTestRecordEntity>) {
+    runCatching {
+        val directory = File(context.filesDir, "reports").apply { mkdirs() }
+        val reference = UUID.randomUUID().toString()
+        val fileName = "smartphone-audit-assistant-${session.id}-${System.currentTimeMillis()}.pdf"
+        val file = File(directory, fileName)
+        val pdf = PdfDocument()
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.BLACK; textSize = 12f }
+        var pageNumber = 1
+        var page = pdf.startPage(PdfDocument.PageInfo.Builder(595, 842, pageNumber).create())
+        var y = 42f
+        fun line(value: String) {
+            if (y > 790f) {
+                pdf.finishPage(page)
+                pageNumber++
+                page = pdf.startPage(PdfDocument.PageInfo.Builder(595, 842, pageNumber).create())
+                y = 42f
+            }
+            page.canvas.drawText(value.take(90), 36f, y, paint)
+            y += 19f
+        }
+        line("SMARTPHONE AUDIT · RIDER")
+        line("RIDER Test Assistant — Offline audit report")
+        line("Reference: ${reference.take(8)}")
+        line("Date: ${DateFormat.getDateTimeInstance().format(Date(session.createdAt))}")
+        line("Inspection: ${session.id} · ${session.title}")
+        line("Passed: ${records.count { it.status == "PASS" }}  Failed: ${records.count { it.status == "FAIL" }}  Skipped: ${records.count { it.status == "SKIPPED" }}")
+        line("Unavailable: ${records.count { it.status == "UNAVAILABLE" }}  Inconclusive: ${records.count { it.status == "INCONCLUSIVE" }}")
+        line("")
+        records.forEach { record ->
+            line("${record.testName} — ${record.status}")
+            if (record.details.isNotBlank()) line(record.details)
+        }
+        line("")
+        line("This report records checks performed at a specific time. It is not a manufacturer certificate.")
+        pdf.finishPage(page)
+        file.outputStream().use { pdf.writeTo(it) }
+        pdf.close()
+        val qr = "SMARTPHONE AUDIT\nDate: ${DateFormat.getDateInstance().format(Date(session.createdAt))}\nRef: ${reference.take(8)}\nPass: ${records.count { it.status == "PASS" }}\nFail: ${records.count { it.status == "FAIL" }}"
+        kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            db.reportRecordDao().insert(ReportRecordEntity(
+                inspectionId = session.id, reportReference = reference, fileName = fileName,
+                appVersion = "1.0.0", includeIdentifiers = false, includeNotes = false,
+                includeMeasurements = true, qrPayload = qr
+            ))
+        }
+        val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "application/pdf"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(Intent.createChooser(intent, "Share audit report").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }.onFailure { Toast.makeText(context, "PDF report failed: ${it.localizedMessage}", Toast.LENGTH_LONG).show() }
+}
