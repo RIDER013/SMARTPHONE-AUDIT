@@ -86,7 +86,7 @@ object SmartIntelligenceEngine {
             "INCONCLUSIVE" -> "Available evidence did not support a reliable conclusion."
             "UNAVAILABLE" -> "The device or Android version does not expose this check; this is not a hardware failure."
             "NOT_TESTED" -> "No completed evidence exists for this check."
-            "CRITICAL", "FAILED", "FAIL", "POOR" -> "A critical condition was recorded. The app cannot independently diagnose the underlying cause."
+            "POOR" -> "A critical condition was recorded. The app cannot independently diagnose the underlying cause."
             "ATTENTION", "WARNING", "DEGRADED" -> "A condition needing review was recorded; confirm it with a repeatable check."
             else -> "The saved status is not recognised by the current rules; review the source evidence."
         }
