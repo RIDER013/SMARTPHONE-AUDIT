@@ -193,5 +193,7 @@ object OfflineIntelligenceEngine {
 
 object ReportIntegrityEngine {
     fun disclaimer() = "This report records checks performed at a specific time. It is not a manufacturer certificate or a guarantee of future device condition."
-    fun qrPayload(reference: String): String = "rider-audit://report/" + reference
+    fun qrPayload(reference: String): String = "SMARTPHONE AUDIT\nRef: " + reference.take(8)
+    fun qrPayload(reference: String, date: String, passed: Int, failed: Int): String =
+        "SMARTPHONE AUDIT\nDate: $date\nRef: ${reference.take(8)}\nPassed: $passed\nFailed: $failed"
 }
