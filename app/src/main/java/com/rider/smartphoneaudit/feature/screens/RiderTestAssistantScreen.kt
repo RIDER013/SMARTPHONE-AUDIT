@@ -41,6 +41,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -126,6 +128,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
     var permissionDenied by remember { mutableStateOf(false) }
     var permissionPermanent by remember { mutableStateOf(false) }
     var permissionAsked by remember { mutableStateOf(false) }
+    var showPermissionSettingsDialog by remember { mutableStateOf(false) }
     var hardwareReady by remember { mutableStateOf(false) }
     var sensorDetected by remember { mutableStateOf(false) }
     var sensorReading by remember { mutableStateOf("") }
@@ -349,7 +352,10 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
         else {
             permissionDenied = true
             permissionPermanent = !shouldShowRequestPermissionRationale(context, Manifest.permission.CAMERA)
-            scope.launch { advance("SKIPPED", "Camera permission was denied when this test started.") }
+            scope.launch {
+                advance("SKIPPED", "Camera permission was denied when this test started.")
+                if (permissionPermanent) showPermissionSettingsDialog = true
+            }
         }
     }
     val micPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -357,7 +363,10 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
         else {
             permissionDenied = true
             permissionPermanent = !shouldShowRequestPermissionRationale(context, Manifest.permission.RECORD_AUDIO)
-            scope.launch { advance("SKIPPED", "Microphone permission was denied when this test started.") }
+            scope.launch {
+                advance("SKIPPED", "Microphone permission was denied when this test started.")
+                if (permissionPermanent) showPermissionSettingsDialog = true
+            }
         }
     }
     val bluetoothPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -365,7 +374,10 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
         else {
             permissionDenied = true
             permissionPermanent = !shouldShowRequestPermissionRationale(context, Manifest.permission.BLUETOOTH_CONNECT)
-            scope.launch { advance("SKIPPED", "Nearby-device permission was denied when Bluetooth status was checked.") }
+            scope.launch {
+                advance("SKIPPED", "Nearby-device permission was denied when Bluetooth status was checked.")
+                if (permissionPermanent) showPermissionSettingsDialog = true
+            }
         }
     }
 
@@ -520,10 +532,21 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
             volumeUp = false
             volumeDown = false
             AssistantKeyEvents.volumeCaptureEnabled = true
+            val timeout = launch {
+                delay(20000)
+                if (session?.assistantIndex == index && !(volumeUp && volumeDown)) {
+                    AssistantKeyEvents.volumeCaptureEnabled = false
+                    advance("INCONCLUSIVE", "Both volume keys were not detected during the observation window.")
+                }
+            }
             AssistantKeyEvents.events.collectLatest { key ->
                 if (key == "VOLUME_UP") volumeUp = true
                 if (key == "VOLUME_DOWN") volumeDown = true
-                if (volumeUp && volumeDown) advance("PASS", "Both physical volume keys were detected by the activity.")
+                if (volumeUp && volumeDown) {
+                    timeout.cancel()
+                    AssistantKeyEvents.volumeCaptureEnabled = false
+                    advance("PASS", "Both physical volume keys were detected by the activity.")
+                }
             }
         } else AssistantKeyEvents.volumeCaptureEnabled = false
     }
@@ -578,7 +601,10 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
                 if (!exists) scope.launch { advance("UNAVAILABLE", "The requested camera is not exposed on this device.") }
                 else cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
             }
-            AssistantKind.MICROPHONE -> micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            AssistantKind.MICROPHONE -> {
+                if (!context.packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE)) scope.launch { advance("UNAVAILABLE", "No microphone is exposed on this device.") }
+                else micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            }
             else -> Unit
         }
     }
@@ -600,6 +626,12 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
                 }
                 "audio.speaker", "audio.earpiece" -> {
                     val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                    val requiredOutput = if (current.id == "audio.earpiece") android.media.AudioDeviceInfo.TYPE_BUILTIN_EARPIECE else android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+                    val outputExists = runCatching { audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { it.type == requiredOutput } }.getOrDefault(false)
+                    if (!outputExists) {
+                        advance("UNAVAILABLE", "The requested built-in audio output is not exposed on this device.")
+                        return@launch
+                    }
                     val oldMode = audio.mode
                     val oldSpeaker = audio.isSpeakerphoneOn
                     try {
@@ -651,7 +683,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
     val unavailable = records.count { it.status == "UNAVAILABLE" }
     val inconclusive = records.count { it.status == "INCONCLUSIVE" }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("RIDER Test Assistant", style = MaterialTheme.typography.headlineSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
         Text("Offline rule-based diagnostics · No voice · No cloud AI", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (loading) {
@@ -848,6 +880,19 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
             }
         }
     }
+
+    if (showPermissionSettingsDialog) AlertDialog(
+        onDismissRequest = { showPermissionSettingsDialog = false },
+        title = { Text("Permission blocked") },
+        text = { Text("This permission appears to be permanently denied. You can open Android app settings to allow it, or continue without this test.") },
+        confirmButton = {
+            TextButton(onClick = {
+                showPermissionSettingsDialog = false
+                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }) { Text("Open settings") }
+        },
+        dismissButton = { TextButton(onClick = { showPermissionSettingsDialog = false }) { Text("Continue") } }
+    )
 
     if (showPowerPrompt) AlertDialog(
         onDismissRequest = { showPowerPrompt = false },
