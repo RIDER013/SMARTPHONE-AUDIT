@@ -112,18 +112,20 @@ fun DevicePassportWorkflowScreen(db: AuditDatabase, context: Context, navigate: 
                 Checkbox(includeMeasurements, { includeMeasurements = it }); Text(stringResource(R.string.passport_include_measurements))
             }
             Button(onClick = {
-                reference = UUID.randomUUID().toString()
-                val passedCount = records.count { it.status in setOf("MEASURED", "GUIDED", "PASS") }
-                val failedCount = records.count { it.status in setOf("FAIL", "FAILED", "CRITICAL") }
-                qrPayload = ReportIntegrityEngine.qrPayload(
-                    reference,
-                    DateFormat.getDateInstance().format(Date(session.createdAt)),
-                    passedCount,
-                    failedCount
-                )
-                qrBitmap = withContext(Dispatchers.Default) { makePassportQr(qrPayload) }
-                preview = qrBitmap != null
-                message = context.getString(if (preview) R.string.passport_preview_title else R.string.passport_qr_generation_failed)
+                scope.launch {
+                    reference = UUID.randomUUID().toString()
+                    val passedCount = records.count { it.status in setOf("MEASURED", "GUIDED", "PASS") }
+                    val failedCount = records.count { it.status in setOf("FAIL", "FAILED", "CRITICAL") }
+                    qrPayload = ReportIntegrityEngine.qrPayload(
+                        reference,
+                        DateFormat.getDateInstance().format(Date(session.createdAt)),
+                        passedCount,
+                        failedCount
+                    )
+                    qrBitmap = withContext(Dispatchers.Default) { makePassportQr(qrPayload) }
+                    preview = qrBitmap != null
+                    message = context.getString(if (preview) R.string.passport_preview_title else R.string.passport_qr_generation_failed)
+                }
             }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.passport_preview)) }
         }
         if (preview && session != null) {
