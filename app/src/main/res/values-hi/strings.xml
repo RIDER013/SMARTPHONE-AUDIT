@@ -486,4 +486,21 @@
     <string name="battery_charge_status">चार्ज: %1$s · स्थिति: %2$s</string>
     <string name="battery_health_status">स्वास्थ्य: %1$s · तापमान: %2$s · वोल्टेज: %3$s</string>
     <string name="charging_source_value">पावर स्रोत: %1$s</string>
+    <string name="search_diagnostics">डायग्नोस्टिक्स खोजें</string>
+    <string name="open">खोलें</string>
+    <string name="run_full_audit">पूरा ऑडिट चलाएं</string>
+    <string name="more_tools">अन्य टूल</string>
+    <string name="no_inspections_saved">अभी तक कोई निरीक्षण सहेजा नहीं गया।</string>
+    <string name="display_uniformity">डिस्प्ले जांच</string>
+    <string name="touch_grid_30">टच ग्रिड (30)</string>
+    <string name="tap_to_cycle">बदलने के लिए टैप करें</string>
+    <string name="exit">बाहर निकलें</string>
+    <string name="touch_grid_progress_title">टच ग्रिड (30) · %1$d/30</string>
+    <string name="marked_count">चिह्नित: %1$d/30</string>
+    <string name="reset">रीसेट</string>
+    <string name="display_short_instruction">काली, सफेद, लाल, हरी और नीली स्क्रीन की जांच।</string>
+    <string name="start_display_test">डिस्प्ले जांच शुरू करें</string>
+    <string name="select_test_from_home">ऑडिट होम स्क्रीन से जांच चुनें।</string>
+    <string name="this_phone_automatic">यह फोन (स्वचालित)</string>
+    <string name="repair_shop_device">%1$s · रिपेयर शॉप डिवाइस</string>
 </resources>

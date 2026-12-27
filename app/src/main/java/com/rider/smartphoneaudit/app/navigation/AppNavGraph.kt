@@ -55,8 +55,6 @@ import kotlinx.coroutines.launch
 
 private data class AuditShortcut(val title: String, val detail: String, val icon: ImageVector, val testId: String)
 
-private fun localized(language: String, en: String, hi: String, mr: String): String = when (language) { "HINDI" -> hi; "MARATHI" -> mr; else -> en }
-
 @Composable
 fun AppNavGraph(screens: Map<String, ModuleScreen>, settingsRepository: SettingsRepository, database: AuditDatabase) {
     val navController = rememberNavController()
@@ -64,10 +62,10 @@ fun AppNavGraph(screens: Map<String, ModuleScreen>, settingsRepository: Settings
     val settings by settingsRepository.settings.collectAsState(initial = com.rider.smartphoneaudit.core.data.AppSettings())
     val scope = rememberCoroutineScope()
     val tabs = listOf(
-        Triple(AppDestination.DASHBOARD.route, localized(settings.language, "Audit", "ऑडिट", "ऑडिट"), Icons.Default.Assessment),
-        Triple(AppDestination.HARDWARE_INSPECTION.route, localized(settings.language, "Tests", "टेस्ट", "चाचण्या"), Icons.Default.DisplaySettings),
-        Triple(AppDestination.DEVICE_PASSPORT.route, localized(settings.language, "Passport", "पासपोर्ट", "पासपोर्ट"), Icons.Default.Assessment),
-        Triple(AppDestination.REPAIR_SHOP.route, localized(settings.language, "Shop", "शॉप", "दुकान"), Icons.Default.HomeRepairService)
+        Triple(AppDestination.DASHBOARD.route, stringResource(R.string.nav_home), Icons.Default.Assessment),
+        Triple(AppDestination.HARDWARE_INSPECTION.route, stringResource(R.string.nav_inspect), Icons.Default.DisplaySettings),
+        Triple(AppDestination.DEVICE_PASSPORT.route, stringResource(R.string.nav_passport), Icons.Default.Assessment),
+        Triple(AppDestination.REPAIR_SHOP.route, stringResource(R.string.nav_shop), Icons.Default.HomeRepairService)
     )
     val activeTab = when (current) {
         AppDestination.HARDWARE_INSPECTION.route -> AppDestination.HARDWARE_INSPECTION.route
@@ -112,7 +110,7 @@ fun AppNavGraph(screens: Map<String, ModuleScreen>, settingsRepository: Settings
                         Text(if (isDark) localized(settings.language, "Day", "दिन", "दिवस") else localized(settings.language, "Night", "रात", "रात्र"), style = MaterialTheme.typography.labelSmall)
                     }
                     IconButton(onClick = { navController.navigate(AppDestination.SETTINGS_QUALITY.route) { launchSingleTop = true } }, modifier = Modifier.size(34.dp)) {
-                        Icon(Icons.Default.Settings, contentDescription = "Settings", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.nav_settings), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -148,7 +146,7 @@ fun AppNavGraph(screens: Map<String, ModuleScreen>, settingsRepository: Settings
     ) { padding ->
         NavHost(navController, startDestination = AppDestination.startRoute, modifier = Modifier.padding(padding)) {
             composable(AppDestination.DASHBOARD.route) {
-                AuditHomeScreen(database, settings.language) { requested ->
+                AuditHomeScreen(database) { requested ->
                     val route = when {
                         requested == "rider_test_assistant" -> requested
                         requested.startsWith("test_shortcut/") -> requested
@@ -175,7 +173,7 @@ fun AppNavGraph(screens: Map<String, ModuleScreen>, settingsRepository: Settings
                 composable(destination.route) {
                     val screen = screens[destination.route]
                     if (screen != null) screen { requested -> navController.navigate(AppDestination.resolve(requested)) { launchSingleTop = true } }
-                    else Text("Screen unavailable", Modifier.padding(16.dp))
+                    else Text(stringResource(R.string.navigation_screen_unavailable), Modifier.padding(16.dp))
                 }
             }
         }
@@ -183,13 +181,13 @@ fun AppNavGraph(screens: Map<String, ModuleScreen>, settingsRepository: Settings
 }
 
 @Composable
-private fun AuditHomeScreen(database: AuditDatabase, language: String, navigate: (String) -> Unit) {
+private fun AuditHomeScreen(database: AuditDatabase, navigate: (String) -> Unit) {
     val sessions by database.inspectionDao().observeAll().collectAsState(initial = emptyList())
     val records by database.auditTestRecordDao().observeAll().collectAsState(initial = emptyList())
     var query by remember { mutableStateOf("") }
     val shortcuts = listOf(
         AuditShortcut(localized(language, "Display", "डिस्प्ले", "डिस्प्ले"), localized(language, "Dead pixel & colour check", "डेड पिक्सेल और रंग जांच", "डेड पिक्सेल आणि रंग तपासणी"), Icons.Default.DisplaySettings, "display"),
-        AuditShortcut(localized(language, "Touch Grid (30)", "टच ग्रिड (30)", "टच ग्रिड (30)"), localized(language, "5 × 6 full-screen touch test", "5 × 6 फुल-स्क्रीन टच टेस्ट", "5 × 6 फुल-स्क्रीन टच टेस्ट"), Icons.Default.TouchApp, "touch"),
+        AuditShortcut(stringResource(R.string.touch_grid_30), localized(language, "5 × 6 full-screen touch test", "5 × 6 फुल-स्क्रीन टच टेस्ट", "5 × 6 फुल-स्क्रीन टच टेस्ट"), Icons.Default.TouchApp, "touch"),
         AuditShortcut(localized(language, "Camera", "कैमरा", "कॅमेरा"), localized(language, "Front, rear and flash check", "फ्रंट, रियर और फ्लैश जांच", "फ्रंट, रिअर आणि फ्लॅश तपासणी"), Icons.Default.CameraAlt, "camera"),
         AuditShortcut(localized(language, "Audio & Mic", "ऑडियो और माइक", "ऑडिओ आणि माइक"), localized(language, "Speaker, earpiece and microphone", "स्पीकर, ईयरपीस और माइक्रोफोन", "स्पीकर, इअरपीस आणि मायक्रोफोन"), Icons.Default.GraphicEq, "audio"),
         AuditShortcut(localized(language, "Sensors & Battery", "सेंसर और बैटरी", "सेन्सर आणि बॅटरी"), localized(language, "Battery readings and sensor inventory", "बैटरी रीडिंग और सेंसर सूची", "बॅटरी रीडिंग आणि सेन्सर यादी"), Icons.Default.BatteryChargingFull, "sensors"),
@@ -201,11 +199,11 @@ private fun AuditHomeScreen(database: AuditDatabase, language: String, navigate:
     val skipped = records.count { it.status == "SKIPPED" }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
         Spacer(Modifier.height(5.dp))
-        Text(localized(language, "Audit", "ऑडिट", "ऑडिट"), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.nav_home), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(13.dp))
         OutlinedTextField(
             value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text(localized(language, "Search diagnostics", "डायग्नोस्टिक्स खोजें", "डायग्नोस्टिक्स शोधा"), color = MaterialTheme.colorScheme.onSurfaceVariant) },
+            placeholder = { Text(stringResource(R.string.search_diagnostics), color = MaterialTheme.colorScheme.onSurfaceVariant) },
             leadingIcon = { Icon(Icons.Default.Assessment, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
             singleLine = true, shape = RoundedCornerShape(10.dp),
             colors = OutlinedTextFieldDefaults.colors(
@@ -238,28 +236,28 @@ private fun AuditHomeScreen(database: AuditDatabase, language: String, navigate:
                     Text(item.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
                     Text(item.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Text(localized(language, "Open", "खोलें", "उघडा"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.open), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.width(7.dp))
                 Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (index < filtered.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(start = 50.dp))
         }
         Spacer(Modifier.height(14.dp))
-        Button(onClick = { navigate("rider_test_assistant") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(2.dp)) { Text(localized(language, "Run Full Audit", "पूरा ऑडिट चलाएं", "संपूर्ण ऑडिट सुरू करा")) }
+        Button(onClick = { navigate("rider_test_assistant") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(2.dp)) { Text(stringResource(R.string.run_full_audit)) }
         Spacer(Modifier.height(12.dp))
-        Text(localized(language, "MORE TOOLS", "अन्य टूल", "अधिक टूल्स"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.more_tools), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { navigate(AppDestination.CORE_ENGINES.route) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(2.dp)) { Text(localized(language, "Engines", "इंजन", "इंजिन्स")) }
-            OutlinedButton(onClick = { navigate(AppDestination.SMART_INTELLIGENCE.route) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(2.dp)) { Text(localized(language, "Insights", "इनसाइट्स", "इनसाइट्स")) }
+            OutlinedButton(onClick = { navigate(AppDestination.CORE_ENGINES.route) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(2.dp)) { Text(stringResource(R.string.nav_engines)) }
+            OutlinedButton(onClick = { navigate(AppDestination.SMART_INTELLIGENCE.route) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(2.dp)) { Text(stringResource(R.string.nav_insights)) }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { navigate(AppDestination.REPAIR_INTELLIGENCE.route) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(2.dp)) { Text(localized(language, "Compare", "तुलना", "तुलना")) }
-            OutlinedButton(onClick = { navigate(AppDestination.SETTINGS_QUALITY.route) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(2.dp)) { Text(localized(language, "Settings", "सेटिंग्स", "सेटिंग्ज")) }
+            OutlinedButton(onClick = { navigate(AppDestination.REPAIR_INTELLIGENCE.route) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(2.dp)) { Text(stringResource(R.string.nav_compare)) }
+            OutlinedButton(onClick = { navigate(AppDestination.SETTINGS_QUALITY.route) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(2.dp)) { Text(stringResource(R.string.nav_settings)) }
         }
-        Text(localized(language, "Recent inspections", "हाल के निरीक्षण", "अलीकडील तपासण्या"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        if (sessions.isEmpty()) Text(localized(language, "No inspections saved yet.", "अभी तक कोई निरीक्षण सहेजा नहीं गया।", "अद्याप कोणतीही तपासणी जतन केलेली नाही."), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.recent_inspections), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        if (sessions.isEmpty()) Text(stringResource(R.string.no_inspections_saved), color = MaterialTheme.colorScheme.onSurfaceVariant)
         sessions.take(4).forEach { session ->
-            Text(session.title + " · " + localized(language, if (session.isCompleted) "Completed" else "In progress", if (session.isCompleted) "पूरा हुआ" else "जारी है", if (session.isCompleted) "पूर्ण" else "सुरू आहे"), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 4.dp))
+            Text(session.title + " · " + if (session.isCompleted) stringResource(R.string.completed) else stringResource(R.string.in_progress), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 4.dp))
         }
         Spacer(Modifier.height(20.dp))
     }
@@ -271,8 +269,8 @@ private fun TestsHubScreen(language: String, content: @Composable () -> Unit) {
     var showTouch by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { showDisplay = true }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(2.dp)) { Text(localized(language, "Display Uniformity", "डिस्प्ले जांच", "डिस्प्ले तपासणी")) }
-            OutlinedButton(onClick = { showTouch = true }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(2.dp)) { Text(localized(language, "Touch Grid (30)", "टच ग्रिड (30)", "टच ग्रिड (30)")) }
+            OutlinedButton(onClick = { showDisplay = true }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(2.dp)) { Text(stringResource(R.string.display_uniformity)) }
+            OutlinedButton(onClick = { showTouch = true }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(2.dp)) { Text(stringResource(R.string.touch_grid_30)) }
         }
         Box(Modifier.weight(1f)) { content() }
     }
@@ -290,8 +288,8 @@ private fun DisplayUniformityDialog(onClose: () -> Unit) {
         Box(Modifier.fillMaxSize().background(colours[index]).clickable { index = (index + 1) % colours.size }) {
             Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp).background(Color.Black.copy(alpha = 0.78f), RoundedCornerShape(2.dp)).padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(labels[index], color = Color.White, style = MaterialTheme.typography.labelLarge)
-                Text("· Tap to cycle", color = Color.White, style = MaterialTheme.typography.labelSmall)
-                Text("Exit", color = Color.Black, modifier = Modifier.background(Color.White, RoundedCornerShape(2.dp)).clickable { onClose() }.padding(horizontal = 12.dp, vertical = 5.dp), fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.tap_to_cycle), color = Color.White, style = MaterialTheme.typography.labelSmall)
+                Text(stringResource(R.string.exit), color = Color.Black, modifier = Modifier.background(Color.White, RoundedCornerShape(2.dp)).clickable { onClose() }.padding(horizontal = 12.dp, vertical = 5.dp), fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -331,8 +329,8 @@ private fun TouchGridDialog(onClose: () -> Unit) {
         }
         Column(Modifier.fillMaxSize().background(Color.Black).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Touch Grid (30) · ${touched.size}/30", color = Color.White, style = MaterialTheme.typography.titleMedium)
-                TextButton(onClick = onClose) { Text("Exit", color = Color.White) }
+                Text(stringResource(R.string.touch_grid_progress_title, touched.size), color = Color.White, style = MaterialTheme.typography.titleMedium)
+                TextButton(onClick = onClose) { Text(stringResource(R.string.exit), color = Color.White) }
             }
             Box(
                 Modifier.weight(1f).fillMaxWidth().background(Color(0xFF222222))
@@ -370,8 +368,8 @@ private fun TouchGridDialog(onClose: () -> Unit) {
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Marked: ${touched.size}/30", color = Color.White)
-                TextButton(onClick = { touched = emptySet() }) { Text("Reset", color = Color.White) }
+                Text(stringResource(R.string.marked_count, touched.size), color = Color.White)
+                TextButton(onClick = { touched = emptySet() }) { Text(stringResource(R.string.reset), color = Color.White) }
                 TextButton(onClick = onClose) { Text("Exit", color = Color.White) }
             }
         }
@@ -406,11 +404,11 @@ private fun ShortcutTestScreen(testId: String) {
             }
             "connectivity" -> ConnectivityDiagnostics(context)
             "display" -> {
-                Text("Full-screen black, white, red, green and blue display check.")
-                Button(onClick = { openDialog = true }) { Text("Start display test") }
+                Text(stringResource(R.string.display_short_instruction))
+                Button(onClick = { openDialog = true }) { Text(stringResource(R.string.start_display_test)) }
             }
             "touch" -> AdvancedTouchDiagnostics()
-            else -> Text("Select a test from the Audit home screen.")
+            else -> Text(stringResource(R.string.select_test_from_home))
         }
     }
     if (openDialog && testId == "display") DisplayUniformityDialog { openDialog = false }

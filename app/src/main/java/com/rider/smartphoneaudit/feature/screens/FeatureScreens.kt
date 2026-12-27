@@ -86,16 +86,16 @@ fun HardwareInspectionScreen(db: AuditDatabase, context: Context, navigate: (Str
         AdvancedTouchDiagnostics()
         OutlinedButton(onClick = { devicePickerExpanded = true }, modifier = Modifier.fillMaxWidth()) {
             val selectedDevice = availableDevices.firstOrNull { it.id == selectedRepairDeviceId }
-            Text(selectedDevice?.let { "${it.label.ifBlank { it.manufacturer + " " + it.model }} · Repair Shop device" } ?: "This phone (automatic)")
+            Text(selectedDevice?.let { stringResource(R.string.repair_shop_device, it.label.ifBlank { it.manufacturer + " " + it.model }) } ?: stringResource(R.string.this_phone_automatic))
         }
         DropdownMenu(expanded = devicePickerExpanded, onDismissRequest = { devicePickerExpanded = false }) {
-            DropdownMenuItem(text = { Text("This phone (automatic)") }, onClick = {
+            DropdownMenuItem(text = { Text(stringResource(R.string.this_phone_automatic)) }, onClick = {
                 selectedRepairDeviceId = null
                 devicePickerExpanded = false
             })
             availableDevices.forEach { device ->
                 DropdownMenuItem(
-                    text = { Text("${device.label.ifBlank { device.manufacturer + " " + device.model }}${if (device.customerId != null) " · Repair Shop" else ""}") },
+                    text = { Text(if (device.customerId != null) stringResource(R.string.repair_shop_device, device.label.ifBlank { device.manufacturer + " " + device.model }) else device.label.ifBlank { device.manufacturer + " " + device.model }) },
                     onClick = { selectedRepairDeviceId = device.id; devicePickerExpanded = false }
                 )
             }
