@@ -992,7 +992,12 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
     if (showPowerPrompt) AlertDialog(
         onDismissRequest = { showPowerPrompt = false },
         title = { Text(stringResource(R.string.assistant_power_title)) },
-        text = { Text(stringResource(R.string.assistant_power_body)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.assistant_power_body))
+                TapHint(stringResource(R.string.tap_hint_answer))
+            }
+        },
         confirmButton = { TextButton(onClick = { showPowerPrompt = false; scope.launch { advance("PASS", "User confirmed successful lock and unlock using the power button.") } }) { Text(stringResource(R.string.assistant_yes_pass)) } },
         dismissButton = { TextButton(onClick = { showPowerPrompt = false; scope.launch { advance("FAIL", "User reported that lock/unlock did not work as expected.") } }) { Text(stringResource(R.string.assistant_no_fail)) } }
     )
