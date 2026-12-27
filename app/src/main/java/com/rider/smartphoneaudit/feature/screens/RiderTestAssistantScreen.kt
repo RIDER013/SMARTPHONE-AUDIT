@@ -54,9 +54,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.hapticfeedback.HapticFeedbackConstants
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
@@ -118,6 +120,8 @@ private fun assistantSensorType(id: String): Int = when (id) {
 @Composable
 fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (String) -> Unit) {
     val scope = rememberCoroutineScope()
+    val settings by remember { SettingsRepository(context) }.settings.collectAsState(initial = AppSettings())
+    val feedbackView = LocalView.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var session by remember { mutableStateOf<InspectionSessionEntity?>(null) }
     var resumable by remember { mutableStateOf<InspectionSessionEntity?>(null) }
@@ -184,6 +188,13 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
             )
             db.inspectionDao().update(updated)
             session = updated
+        }
+        if (settings.hapticsEnabled) {
+            val feedback = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.KEYBOARD_TAP
+            feedbackView.performHapticFeedback(feedback)
+        }
+        if (settings.soundEnabled) {
+            runCatching { (context.getSystemService(Context.AUDIO_SERVICE) as AudioManager).playSoundEffect(AudioManager.FX_KEY_CLICK) }
         }
         hardwareReady = false
         if (status != "SKIPPED") {
@@ -728,7 +739,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
                 }
             }
             Button(onClick = { retryFailed() }, enabled = failed > 0, modifier = Modifier.fillMaxWidth()) { Text("Retry failed") }
-            Button(onClick = { scope.launch { createAssistantPdf(context, db, session!!, records) } }, modifier = Modifier.fillMaxWidth()) { Text("Create PDF report") }
+            Button(onClick = { scope.launch { val active = session ?: return@launch; createAssistantPdf(context, db, active, db.auditTestRecordDao().getForInspection(active.id)) } }, modifier = Modifier.fillMaxWidth()) { Text("Create PDF report") }
             OutlinedButton(onClick = { navigate("dashboard") }, modifier = Modifier.fillMaxWidth()) { Text("Back to Audit") }
         } else {
             val current = step ?: assistantPlan.last()
