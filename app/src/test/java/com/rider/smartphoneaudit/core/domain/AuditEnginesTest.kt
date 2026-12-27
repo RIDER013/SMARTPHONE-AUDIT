@@ -94,9 +94,14 @@ class AuditEnginesTest {
         assertEquals("technician note", ReportRedactionPolicy.notes(true, "technician note"))
     }
 
-    @Test fun qrPayloadUsesLocalSchemeAndDoesNotPretendToBeHosted() {
-        val payload = ReportIntegrityEngine.qrPayload("sample-ref")
-        assertEquals("rider-audit://report/sample-ref", payload)
+    @Test fun qrPayloadIsReadablePlainTextAndContainsOnlyReportSummary() {
+        val payload = ReportIntegrityEngine.qrPayload("sample-reference", "27 Dec 2026", 12, 2)
+        assertTrue(payload.startsWith("SMARTPHONE AUDIT"))
+        assertTrue(payload.contains("Date: 27 Dec 2026"))
+        assertTrue(payload.contains("Ref: sample-r"))
+        assertTrue(payload.contains("Passed: 12"))
+        assertTrue(payload.contains("Failed: 2"))
+        assertFalse(payload.contains("rider-audit://"))
         assertFalse(payload.startsWith("https://"))
     }
 
