@@ -329,8 +329,8 @@ private fun ShortcutTestScreen(testId: String) {
             style = MaterialTheme.typography.headlineSmall
         )
         when (testId) {
-            "camera" -> CameraMicrophoneDiagnostics(context)
-            "audio" -> CameraMicrophoneDiagnostics(context)
+            "camera" -> CameraMicrophoneDiagnostics(context, "camera")
+            "audio" -> CameraMicrophoneDiagnostics(context, "audio")
             "sensors" -> {
                 BatteryChargingDiagnostics(context)
                 AdditionalHardwareDiagnostics(context)
