@@ -175,7 +175,8 @@ object LocalBackupManager {
         }
         val sessions = array("sessions").objects().map {
             InspectionSessionEntity(it.id(), it.getLong("deviceId"), it.requiredString("title"), it.string("mode"),
-                it.string("notes"), it.getBoolean("isCompleted"), it.long("createdAt"), it.nullableLong("completedAt"))
+                it.string("notes"), it.getBoolean("isCompleted"), it.long("createdAt"), it.nullableLong("completedAt"),
+                it.optInt("assistantIndex", 0), it.optBoolean("assistantPaused", false))
         }
         val tests = array("tests").objects().map {
             AuditTestRecordEntity(it.id(), it.getLong("inspectionId"), it.requiredString("testId"), it.requiredString("testName"),
@@ -261,7 +262,7 @@ object LocalBackupManager {
         .put("label", label).put("createdAt", createdAt).put("customerId", customerId ?: JSONObject.NULL)
     private fun InspectionSessionEntity.toJson() = JSONObject().put("id", id).put("deviceId", deviceId).put("title", title)
         .put("mode", mode).put("notes", notes).put("isCompleted", isCompleted).put("createdAt", createdAt)
-        .put("completedAt", completedAt ?: JSONObject.NULL)
+        .put("completedAt", completedAt ?: JSONObject.NULL).put("assistantIndex", assistantIndex).put("assistantPaused", assistantPaused)
     private fun AuditTestRecordEntity.toJson() = JSONObject().put("id", id).put("inspectionId", inspectionId).put("testId", testId)
         .put("testName", testName).put("category", category).put("status", status)
         .put("measuredValue", measuredValue ?: JSONObject.NULL).put("unit", unit ?: JSONObject.NULL)
