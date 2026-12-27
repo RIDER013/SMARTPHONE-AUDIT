@@ -159,6 +159,7 @@ class AuditEnginesTest {
         val after = listOf(AuditTestRecordEntity(inspectionId = 2, testId = "camera", testName = "Camera", category = "CAMERA", status = "SKIPPED"))
         val result = InspectionComparisonEngine.compare(before, after).single()
         assertEquals(ComparisonOutcome.STATUS_CHANGED, result.outcome)
+        assertTrue(result.summary.contains("no hardware condition"))
         assertFalse(result.summary.contains("worsened"))
     }
 
