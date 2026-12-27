@@ -1,6 +1,7 @@
 package com.rider.smartphoneaudit
 
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
@@ -13,9 +14,25 @@ import com.rider.smartphoneaudit.app.navigation.AppNavGraph
 import com.rider.smartphoneaudit.app.navigation.createModuleScreenRegistry
 import com.rider.smartphoneaudit.core.data.AppSettings
 import com.rider.smartphoneaudit.core.data.SettingsRepository
+import com.rider.smartphoneaudit.feature.screens.AssistantKeyEvents
 import com.rider.smartphoneaudit.ui.theme.SmartphoneAuditTheme
 
 class MainActivity : AppCompatActivity() {
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (AssistantKeyEvents.volumeCaptureEnabled && event.action == KeyEvent.ACTION_DOWN) {
+            val key = when (event.keyCode) {
+                KeyEvent.KEYCODE_VOLUME_UP -> "VOLUME_UP"
+                KeyEvent.KEYCODE_VOLUME_DOWN -> "VOLUME_DOWN"
+                else -> null
+            }
+            if (key != null) {
+                AssistantKeyEvents.events.tryEmit(key)
+                return true
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val app = application as SmartphoneAuditApp
