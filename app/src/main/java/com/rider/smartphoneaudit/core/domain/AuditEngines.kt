@@ -2,7 +2,7 @@ package com.rider.smartphoneaudit.core.domain
 
 import com.rider.smartphoneaudit.core.data.AuditTestRecordEntity
 
-enum class TestStatus { MEASURED, GUIDED, INCONCLUSIVE, UNAVAILABLE, NOT_TESTED }
+enum class TestStatus { PASS, FAIL, SKIPPED, MEASURED, GUIDED, INCONCLUSIVE, UNAVAILABLE, NOT_TESTED }
 enum class IssueSeverity { INFORMATIONAL, ATTENTION, CRITICAL }
 
 data class ReliabilityAssessment(val accepted: Boolean, val explanation: String)
@@ -14,7 +14,7 @@ object CapabilityDetectionEngine {
 
 object TestReliabilityEngine {
     fun assess(status: TestStatus, evidenceSource: String, confidence: Float): ReliabilityAssessment {
-        if (status == TestStatus.NOT_TESTED || status == TestStatus.UNAVAILABLE) {
+        if (status == TestStatus.NOT_TESTED || status == TestStatus.UNAVAILABLE || status == TestStatus.SKIPPED) {
             return ReliabilityAssessment(false, "No completed measurement is available.")
         }
         if (status == TestStatus.INCONCLUSIVE) {
@@ -52,14 +52,15 @@ object SmartIntelligenceEngine {
         val status = record.status.uppercase()
         val severity = when (status) {
             "CRITICAL", "FAILED", "FAIL", "POOR" -> IssueSeverity.CRITICAL
-            "ATTENTION", "WARNING", "DEGRADED", "INCONCLUSIVE", "NOT_TESTED" -> IssueSeverity.ATTENTION
+            "ATTENTION", "WARNING", "DEGRADED", "INCONCLUSIVE", "NOT_TESTED", "SKIPPED" -> IssueSeverity.ATTENTION
+            "PASS" -> IssueSeverity.INFORMATIONAL
             "MEASURED" -> if (record.measuredValue == null) IssueSeverity.ATTENTION else IssueSeverity.INFORMATIONAL
             "GUIDED" -> if (record.details.isBlank()) IssueSeverity.ATTENTION else IssueSeverity.INFORMATIONAL
             "UNAVAILABLE" -> IssueSeverity.INFORMATIONAL
             else -> IssueSeverity.ATTENTION
         }
         val confidence = when (status) {
-            "NOT_TESTED" -> 0f
+            "NOT_TESTED", "SKIPPED" -> 0f
             "UNAVAILABLE" -> 0.95f
             "INCONCLUSIVE" -> minOf(record.confidence.coerceIn(0f, 1f), 0.30f)
             "GUIDED" -> minOf(record.confidence.coerceIn(0f, 1f), 0.70f)
@@ -67,8 +68,9 @@ object SmartIntelligenceEngine {
                 if (record.evidenceSource.isBlank()) 0.5f else 1f
         }
         val recommendation = when (status) {
-            "NOT_TESTED" -> SmartRecommendation.COMPLETE_TEST
+            "NOT_TESTED", "SKIPPED" -> SmartRecommendation.COMPLETE_TEST
             "UNAVAILABLE" -> SmartRecommendation.CHECK_COMPATIBILITY
+            "PASS" -> SmartRecommendation.REVIEW_MEASUREMENT
             "INCONCLUSIVE" -> SmartRecommendation.RETEST
             "GUIDED" -> SmartRecommendation.CONFIRM_GUIDED
             "MEASURED" -> if (severity == IssueSeverity.ATTENTION) SmartRecommendation.RETEST else SmartRecommendation.REVIEW_MEASUREMENT
@@ -76,6 +78,9 @@ object SmartIntelligenceEngine {
             else -> SmartRecommendation.RETEST
         }
         val explanation = when (status) {
+            "PASS" -> "The check passed according to the recorded automatic or user-confirmed evidence."
+            "FAIL", "FAILED", "CRITICAL" -> "The check was reported as failed. Confirm the result before making a repair decision."
+            "SKIPPED" -> "The user skipped this check; no hardware failure is inferred."
             "MEASURED" -> if (record.measuredValue == null) "The check is marked measured, but no numeric value was saved." else "Android reported a measurement. Interpret it with the stated method and limitation."
             "GUIDED" -> "This result depends on the saved user observation and is not an automated hardware certification."
             "INCONCLUSIVE" -> "Available evidence did not support a reliable conclusion."
@@ -125,6 +130,7 @@ object InspectionComparisonEngine {
                 old == null -> ComparisonOutcome.NEWLY_RECORDED
                 new == null || new.status == "NOT_TESTED" -> ComparisonOutcome.NOT_RETESTED
                 old.status == "UNAVAILABLE" || new.status == "UNAVAILABLE" -> ComparisonOutcome.UNAVAILABLE
+                old.status == "SKIPPED" || new.status == "SKIPPED" -> ComparisonOutcome.STATUS_CHANGED
                 old.status == new.status && old.measuredValue == new.measuredValue && old.unit == new.unit -> ComparisonOutcome.UNCHANGED
                 old.status != new.status && knownConditionRank(old.status) != null && knownConditionRank(new.status) != null -> {
                     val oldRank = knownConditionRank(old.status) ?: Int.MAX_VALUE
@@ -169,6 +175,9 @@ object ReportRedactionPolicy {
 
 object OfflineIntelligenceEngine {
     fun explain(record: AuditTestRecordEntity): String = when (record.status) {
+        "PASS" -> "This check passed based on the recorded evidence. ${record.details}"
+        "FAIL" -> "This check was reported as failed. Confirm with a repeatable check before repair."
+        "SKIPPED" -> "The user skipped this check; no hardware failure is inferred."
         "MEASURED" -> "Android reported this value: ${record.measuredValue ?: "not supplied"} ${record.unit.orEmpty()}. ${record.limitation}"
         "GUIDED" -> "This result depends on the user's observation. ${record.details}"
         "INCONCLUSIVE" -> "The check could not reach a reliable conclusion. ${record.limitation}"
