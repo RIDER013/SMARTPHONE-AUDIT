@@ -44,6 +44,11 @@ import com.rider.smartphoneaudit.core.domain.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import android.app.Application
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
