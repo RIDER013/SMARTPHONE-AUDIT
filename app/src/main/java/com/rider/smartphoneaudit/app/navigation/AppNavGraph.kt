@@ -196,7 +196,7 @@ private fun AuditHomeScreen(database: AuditDatabase, language: String, navigate:
         AuditShortcut(localized(language, "Connectivity", "कनेक्टिविटी", "कनेक्टिव्हिटी"), localized(language, "Wi-Fi, Bluetooth, GPS and network", "वाई-फाय, ब्लूटूथ, GPS आणि नेटवर्क", "वाय-फाय, ब्लूटूथ, GPS आणि नेटवर्क"), Icons.Default.Wifi, "connectivity")
     )
     val filtered = shortcuts.filter { (it.title + it.detail).contains(query, ignoreCase = true) }
-    val passed = records.count { it.status == "PASS" || it.status == "MEASURED" }
+    val passed = records.count { it.status == "PASS" || it.status == "MEASURED" || it.status == "GUIDED" }
     val failed = records.count { it.status == "FAIL" }
     val skipped = records.count { it.status == "SKIPPED" }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
