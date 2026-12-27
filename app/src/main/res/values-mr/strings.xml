@@ -655,4 +655,5 @@
     <string name="assistant_not_tested_label">चाचणी झाली नाही</string>
     <string name="assistant_yes_pass">होय · उत्तीर्ण</string>
     <string name="assistant_no_fail">नाही · अयशस्वी</string>
+    <string name="assistant_step_counter">%1$s · %3$d पैकी पायरी %2$d</string>
 </resources>

@@ -770,7 +770,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(stringResource(R.string.assistant_unfinished), style = MaterialTheme.typography.titleMedium)
-                        Text("${available.title} · Step ${available.assistantIndex + 1} of ${assistantPlan.size}")
+                        Text(stringResource(R.string.assistant_step_counter, available.title, available.assistantIndex + 1, assistantPlan.size))
                         Button(onClick = { startSession(available) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.assistant_resume_session)) }
                     }
                 }
@@ -995,8 +995,8 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
         onDismissRequest = { showPowerPrompt = false },
         title = { Text(stringResource(R.string.assistant_power_title)) },
         text = { Text(stringResource(R.string.assistant_power_body)) },
-        confirmButton = { TextButton(onClick = { showPowerPrompt = false; scope.launch { advance("PASS", "User confirmed successful lock and unlock using the power button.") } }) { Text("Yes · Pass") } },
-        dismissButton = { TextButton(onClick = { showPowerPrompt = false; scope.launch { advance("FAIL", "User reported that lock/unlock did not work as expected.") } }) { Text("No · Fail") } }
+        confirmButton = { TextButton(onClick = { showPowerPrompt = false; scope.launch { advance("PASS", "User confirmed successful lock and unlock using the power button.") } }) { Text(stringResource(R.string.assistant_yes_pass)) } },
+        dismissButton = { TextButton(onClick = { showPowerPrompt = false; scope.launch { advance("FAIL", "User reported that lock/unlock did not work as expected.") } }) { Text(stringResource(R.string.assistant_no_fail)) } }
     )
 }
 

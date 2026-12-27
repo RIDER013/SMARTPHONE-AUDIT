@@ -655,4 +655,5 @@
     <string name="assistant_not_tested_label">Not tested</string>
     <string name="assistant_yes_pass">Yes · Pass</string>
     <string name="assistant_no_fail">No · Fail</string>
+    <string name="assistant_step_counter">%1$s · Step %2$d of %3$d</string>
 </resources>
