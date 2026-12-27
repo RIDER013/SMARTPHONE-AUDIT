@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">स्मार्टफोन ऑडिट by RIDER</string>
+    <string name="app_name">Fkt Phone AuditoR</string>
     <string name="nav_home">होम</string>
     <string name="nav_engines">इंजन</string>
     <string name="nav_inspect">तपासणी</string>
@@ -668,5 +668,4 @@
     <string name="inspection_section_connectivity">कनेक्टिव्हिटी तपासणी</string>
     <string name="inspection_section_camera_mic">कॅमेरा आणि मायक्रोफोन</string>
     <string name="inspection_section_touch">टच तपासणी</string>
-    <string name="square_ai_bot">Square AI Bot उघडा</string>
 </resources>

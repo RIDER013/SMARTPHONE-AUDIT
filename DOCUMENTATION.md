@@ -1,8 +1,8 @@
-# SMARTPHONE AUDIT by RIDER — Developer Documentation
+# Fkt Phone AuditoR — Developer Documentation
 
 ## 1. Product overview
 
-SMARTPHONE AUDIT is a Kotlin native Android application built with Jetpack Compose and Material 3. It combines guided device checks, local inspection records, PDF reports, inspection comparison, and repair-shop workflows.
+Fkt Phone AuditoR is a Kotlin native Android application built with Jetpack Compose and Material 3. It combines guided device checks, local inspection records, PDF reports, inspection comparison, and repair-shop workflows.
 
 The app is offline-first. Explanations are deterministic and rules-based; they are not generative AI and do not require an AI API key.
 

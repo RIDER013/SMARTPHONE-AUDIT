@@ -1,8 +1,8 @@
-# SMARTPHONE AUDIT by RIDER
+# Fkt Phone AuditoR
 
 **Know Your Phone. Trust Every Test.**
 
-SMARTPHONE AUDIT is a native Android application for guided smartphone checks, evidence-based inspection records, device history, PDF reporting, and repair-shop workflows.
+Fkt Phone AuditoR is a native Android application for guided smartphone checks, evidence-based inspection records, device history, PDF reporting, and repair-shop workflows.
 
 ## Key features
 
@@ -54,7 +54,7 @@ The release build uses your keystore when `keystore.properties` is present. With
 - Navigation: `app/src/main/java/com/rider/smartphoneaudit/app/navigation/`.
 - Feature workflows: `app/src/main/java/com/rider/smartphoneaudit/feature/screens/`.
 
-See [DOCUMENTATION.md](DOCUMENTATION.md) for architecture, permissions, build setup, and release preparation. See [CODESTER_LISTING.md](CODESTER_LISTING.md) for the store description and feature list.
+See [DOCUMENTATION.md](DOCUMENTATION.md) for architecture, permissions, build setup, and release preparation. See [CODESTER_LISTING.md](CODESTER_LISTING.md) for the Codester listing and [MARKETPLACE_LISTING.md](MARKETPLACE_LISTING.md) for SellAnyCode and Qxel listing copy.
 
 ## Diagnostic limitations
 

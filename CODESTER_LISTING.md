@@ -1,8 +1,8 @@
-# Codester Store Listing — SMARTPHONE AUDIT by RIDER
+# Codester Store Listing — Fkt Phone AuditoR
 
 ## Product title
 
-SMARTPHONE AUDIT by RIDER — Native Android Diagnostics & Repair Shop Source Code
+Fkt Phone AuditoR — Native Android Diagnostics & Repair Shop Source Code
 
 ## Short description
 
@@ -10,7 +10,7 @@ A native Kotlin Android app for guided smartphone diagnostics, inspection report
 
 ## Full description
 
-SMARTPHONE AUDIT by RIDER is a customizable native Android source-code project built with Kotlin, Jetpack Compose, and Material 3. It helps users perform guided device checks, save inspection history, create a shareable Device Passport PDF, compare recorded inspection sessions, and manage local repair-shop records.
+Fkt Phone AuditoR is a customizable native Android source-code project built with Kotlin, Jetpack Compose, and Material 3. It helps users perform guided device checks, save inspection history, create a shareable Device Passport PDF, compare recorded inspection sessions, and manage local repair-shop records.
 
 The app is designed for offline-first use. Its explanations are deterministic and based on recorded diagnostic evidence; core workflows do not require a cloud account, paid API key, or generative AI service.
 

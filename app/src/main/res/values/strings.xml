@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">SMARTPHONE AUDIT by RIDER</string>
+    <string name="app_name">Fkt Phone AuditoR</string>
     <string name="nav_home">Home</string>
     <string name="nav_engines">Engines</string>
     <string name="nav_inspect">Inspect</string>
@@ -668,5 +668,4 @@
     <string name="inspection_section_connectivity">Connectivity diagnostics</string>
     <string name="inspection_section_camera_mic">Camera and microphone</string>
     <string name="inspection_section_touch">Touch diagnostics</string>
-    <string name="square_ai_bot">Open Square AI Bot</string>
 </resources>

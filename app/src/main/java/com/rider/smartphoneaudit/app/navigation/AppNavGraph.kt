@@ -62,7 +62,6 @@ private data class AuditShortcut(val title: String, val detail: String, val icon
 fun AppNavGraph(screens: Map<String, ModuleScreen>, settingsRepository: SettingsRepository, database: AuditDatabase) {
     val navController = rememberNavController()
     val current = navController.currentBackStackEntryAsState().value?.destination?.route ?: AppDestination.startRoute
-    val isSquareBot = current == "square_ai_bot"
     val settingsFlow = remember(settingsRepository) { settingsRepository.settings }
     val settings by settingsFlow.collectAsState(initial = com.rider.smartphoneaudit.core.data.AppSettings())
     val scope = rememberCoroutineScope()
@@ -81,9 +80,8 @@ fun AppNavGraph(screens: Map<String, ModuleScreen>, settingsRepository: Settings
     val isDark = settings.theme != "LIGHT"
 
     Scaffold(
-        containerColor = if (isSquareBot) Color.Black else MaterialTheme.colorScheme.background,
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            if (!isSquareBot) {
             Row(
                 Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)
                     .padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 7.dp),
@@ -120,10 +118,8 @@ fun AppNavGraph(screens: Map<String, ModuleScreen>, settingsRepository: Settings
                     }
                 }
             }
-            }
         },
         bottomBar = {
-            if (!isSquareBot) {
             Row(
                 Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)
                     .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
@@ -151,10 +147,9 @@ fun AppNavGraph(screens: Map<String, ModuleScreen>, settingsRepository: Settings
                     }
                 }
             }
-            }
         }
     ) { padding ->
-        NavHost(navController = navController, startDestination = AppDestination.startRoute, modifier = if (isSquareBot) Modifier.fillMaxSize() else Modifier.padding(padding), enterTransition = { EnterTransition.None }, exitTransition = { ExitTransition.None }, popEnterTransition = { EnterTransition.None }, popExitTransition = { ExitTransition.None }) {
+        NavHost(navController = navController, startDestination = AppDestination.startRoute, modifier = Modifier.padding(padding), enterTransition = { EnterTransition.None }, exitTransition = { ExitTransition.None }, popEnterTransition = { EnterTransition.None }, popExitTransition = { ExitTransition.None }) {
             composable(AppDestination.DASHBOARD.route) {
                 AuditHomeScreen(database) { requested ->
                     val route = when {
@@ -241,7 +236,6 @@ private fun AuditHomeScreen(database: AuditDatabase, navigate: (String) -> Unit)
             }
             Text("›", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        SquareAiBotWidget(Modifier.fillMaxWidth().height(132.dp))
         Button(onClick = { navigate("rider_test_assistant") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(2.dp)) { Text(stringResource(R.string.run_full_audit)) }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         filtered.forEachIndexed { index, item ->
