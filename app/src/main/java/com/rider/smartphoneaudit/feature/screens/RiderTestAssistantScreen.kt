@@ -316,7 +316,28 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
                             val temp = intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
                             val voltage = intent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1) ?: -1
                             val plugged = intent?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0
-                            "PASS" to "Level ${pct.toInt()}%; temperature ${if (temp >= 0) temp / 10.0 else "n/a"} °C; voltage ${if (voltage >= 0) voltage else "n/a"} mV; charging source ${plugged}."
+                            val batteryState = when (intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1)) {
+                                BatteryManager.BATTERY_STATUS_CHARGING -> "Charging"
+                                BatteryManager.BATTERY_STATUS_FULL -> "Full"
+                                BatteryManager.BATTERY_STATUS_DISCHARGING -> "Discharging"
+                                BatteryManager.BATTERY_STATUS_NOT_CHARGING -> "Not charging"
+                                else -> "Unknown"
+                            }
+                            val health = when (intent?.getIntExtra(BatteryManager.EXTRA_HEALTH, -1)) {
+                                BatteryManager.BATTERY_HEALTH_GOOD -> "Good"
+                                BatteryManager.BATTERY_HEALTH_OVERHEAT -> "Overheating reported"
+                                BatteryManager.BATTERY_HEALTH_DEAD -> "Dead reported"
+                                BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> "Over-voltage reported"
+                                BatteryManager.BATTERY_HEALTH_COLD -> "Cold reported"
+                                else -> "Unknown"
+                            }
+                            val source = when (plugged) {
+                                BatteryManager.BATTERY_PLUGGED_AC -> "AC"
+                                BatteryManager.BATTERY_PLUGGED_USB -> "USB"
+                                BatteryManager.BATTERY_PLUGGED_WIRELESS -> "Wireless"
+                                else -> "Battery / unplugged"
+                            }
+                            "PASS" to "Level ${pct.toInt()}%; state $batteryState; health $health; temperature ${if (temp >= 0) temp / 10.0 else "n/a"} °C; voltage ${if (voltage >= 0) voltage else "n/a"} mV; source $source."
                         }
                     }
                     "storage.internal" -> {
