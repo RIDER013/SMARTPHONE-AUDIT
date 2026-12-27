@@ -27,6 +27,16 @@ import java.io.File
 import java.text.DateFormat
 import java.util.Date
 
+private fun repairResultStatusLabel(status: String): String = when (status.uppercase()) {
+    "PASS", "MEASURED", "GUIDED" -> "Passed / recorded"
+    "FAIL", "FAILED", "CRITICAL" -> "Failed"
+    "SKIPPED" -> "Skipped by user"
+    "UNAVAILABLE" -> "Unavailable on this device"
+    "INCONCLUSIVE" -> "Inconclusive"
+    "NOT_TESTED" -> "Not tested"
+    else -> "Inconclusive (unknown status)"
+}
+
 @Composable
 fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (String) -> Unit) {
     val scope = rememberCoroutineScope()
@@ -502,7 +512,7 @@ private suspend fun shareRepairJobReport(context: Context, db: AuditDatabase, jo
         add("Linked inspection: ${session?.let { "Session #${it.id} · ${it.title}" } ?: "None"}")
         if (results.isNotEmpty()) {
             add("INSPECTION RESULTS")
-            results.forEach { add("${it.testName}: ${it.status} · ${it.measuredValue ?: "—"} ${it.unit.orEmpty()}") }
+            results.forEach { add("${it.testName}: ${repairResultStatusLabel(it.status)} · ${it.measuredValue ?: "—"} ${it.unit.orEmpty()}") }
         }
         add("")
         add("Acknowledgement records receipt/confirmation only; it is not a legal certification.")
