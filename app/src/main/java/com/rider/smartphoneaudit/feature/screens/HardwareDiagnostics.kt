@@ -110,7 +110,7 @@ private fun CameraDiagnosticCard(context: Context) {
 
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) { Text(stringResource(R.string.camera_permission_required), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall); DiagnosticInfo(stringResource(R.string.camera_no_image_retained)) }
+            Row(verticalAlignment = Alignment.CenterVertically) { Text(stringResource(R.string.camera_short_instruction), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall); DiagnosticInfo(stringResource(R.string.camera_no_image_retained)) }
             if (!granted) {
                 Button(onClick = { permission.launch(Manifest.permission.CAMERA) }) { Text(auditText("Allow camera for test")) }
             }

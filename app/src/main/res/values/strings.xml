@@ -503,4 +503,12 @@
     <string name="select_test_from_home">Select a test from the Audit home screen.</string>
     <string name="this_phone_automatic">This phone (automatic)</string>
     <string name="repair_shop_device">%1$s · Repair Shop device</string>
+    <string name="camera_short_instruction">Start the preview, switch cameras and check the image.</string>
+    <string name="flashlight_short_instruction">Turn the flashlight on and off, then confirm the light.</string>
+    <string name="audio_short_instruction">Play each tone and listen through the speaker and earpiece.</string>
+    <string name="vibration_short_instruction">Tap Play vibration and confirm whether you felt it.</string>
+    <string name="volume_short_instruction">Activate the check, then press both physical volume buttons.</string>
+    <string name="sensor_short_instruction">Move the phone slowly and watch for live sensor changes.</string>
+    <string name="battery_short_instruction">Connect or disconnect the charger, then refresh the readings.</string>
+    <string name="connectivity_short_instruction">Check the current Wi-Fi, Bluetooth, mobile, GPS and USB states.</string>
 </resources>

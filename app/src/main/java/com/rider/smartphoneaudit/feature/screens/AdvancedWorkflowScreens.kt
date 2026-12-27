@@ -400,9 +400,9 @@ fun ConnectivityDiagnostics(context: Context) {
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1 && plug and BatteryManager.BATTERY_PLUGGED_WIRELESS != 0 -> context.getString(R.string.charge_source_wireless)
         else -> context.getString(R.string.charge_source_battery)
     }
-    WorkflowCard(stringResource(R.string.connectivity_tests), stringResource(R.string.connectivity_limitation)) {
+    WorkflowCard(stringResource(R.string.connectivity_tests), stringResource(R.string.connectivity_short_instruction)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.connectivity_limitation), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.connectivity_short_instruction), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
             DiagnosticInfo(stringResource(R.string.connectivity_limitation))
         }
         Text(context.getString(R.string.connectivity_wifi_capability, if (wifiSupported) context.getString(R.string.feature_available) else context.getString(R.string.connectivity_not_supported)))

@@ -503,4 +503,12 @@
     <string name="select_test_from_home">ऑडिट होम स्क्रीन से जांच चुनें।</string>
     <string name="this_phone_automatic">यह फोन (स्वचालित)</string>
     <string name="repair_shop_device">%1$s · रिपेयर शॉप डिवाइस</string>
+    <string name="camera_short_instruction">प्रीव्यू शुरू करें, कैमरे बदलें और छवि जांचें।</string>
+    <string name="flashlight_short_instruction">फ्लैशलाइट चालू और बंद करें, फिर रोशनी की पुष्टि करें।</string>
+    <string name="audio_short_instruction">दोनों टोन चलाएं और स्पीकर व ईयरपीस से सुनें।</string>
+    <string name="vibration_short_instruction">वाइब्रेशन चलाएं और पुष्टि करें कि आपको महसूस हुआ या नहीं।</string>
+    <string name="volume_short_instruction">जांच सक्रिय करें और दोनों भौतिक वॉल्यूम बटन दबाएं।</string>
+    <string name="sensor_short_instruction">फोन धीरे-धीरे हिलाएं और लाइव सेंसर बदलाव देखें।</string>
+    <string name="battery_short_instruction">चार्जर जोड़ें या हटाएं, फिर रीडिंग रीफ़्रेश करें।</string>
+    <string name="connectivity_short_instruction">Wi-Fi, Bluetooth, मोबाइल, GPS और USB की मौजूदा स्थिति देखें।</string>
 </resources>

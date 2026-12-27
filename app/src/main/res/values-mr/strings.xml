@@ -503,4 +503,12 @@
     <string name="select_test_from_home">ऑडिट मुख्य स्क्रीनवरून चाचणी निवडा.</string>
     <string name="this_phone_automatic">हा फोन (स्वयंचलित)</string>
     <string name="repair_shop_device">%1$s · दुरुस्ती दुकानातील डिव्हाइस</string>
+    <string name="camera_short_instruction">प्रीव्ह्यू सुरू करा, दोन्ही कॅमेरे बदला आणि प्रतिमा तपासा.</string>
+    <string name="flashlight_short_instruction">फ्लॅशलाइट सुरू-बंद करून प्रकाश तपासा.</string>
+    <string name="audio_short_instruction">दोन्ही टोन वाजवा आणि स्पीकर व इअरपीसमधून ऐका.</string>
+    <string name="vibration_short_instruction">व्हायब्रेशन सुरू करा आणि ते जाणवले का ते तपासा.</string>
+    <string name="volume_short_instruction">चाचणी सुरू करून दोन्ही प्रत्यक्ष व्हॉल्यूम बटणे दाबा.</string>
+    <string name="sensor_short_instruction">फोन हळू हलवा आणि सेन्सरमधील बदल पाहा.</string>
+    <string name="battery_short_instruction">चार्जर जोडा किंवा काढा आणि रीडिंग पुन्हा तपासा.</string>
+    <string name="connectivity_short_instruction">Wi-Fi, Bluetooth, मोबाइल, GPS आणि USB ची सध्याची स्थिती तपासा.</string>
 </resources>

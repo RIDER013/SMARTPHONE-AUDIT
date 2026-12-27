@@ -215,6 +215,7 @@ fun AdditionalHardwareDiagnostics(context: Context) {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) { Text(stringResource(R.string.flashlight_test), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium); DiagnosticInfo(stringResource(R.string.flashlight_unavailable)) }
+                Text(stringResource(R.string.flashlight_short_instruction), style = MaterialTheme.typography.bodySmall)
 
                 if (flashCameraId == null) {
                     Text(stringResource(R.string.flashlight_unavailable))
@@ -229,6 +230,7 @@ fun AdditionalHardwareDiagnostics(context: Context) {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) { Text(stringResource(R.string.audio_output_tests), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium); DiagnosticInfo(stringResource(R.string.audio_confirmation_note)) }
+                Text(stringResource(R.string.audio_short_instruction), style = MaterialTheme.typography.bodySmall)
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { playAudioTone(AudioManager.STREAM_MUSIC, context.getString(R.string.speaker_tone_played)) }) { Text(stringResource(R.string.test_speaker)) }
@@ -240,6 +242,7 @@ fun AdditionalHardwareDiagnostics(context: Context) {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) { Text(stringResource(R.string.vibration_test), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium); DiagnosticInfo(stringResource(R.string.vibration_triggered_confirm)) }
+                Text(stringResource(R.string.vibration_short_instruction), style = MaterialTheme.typography.bodySmall)
 
                 Button(onClick = {
                     if (!vibrator.hasVibrator()) {
@@ -259,6 +262,7 @@ fun AdditionalHardwareDiagnostics(context: Context) {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) { Text(stringResource(R.string.volume_buttons_test), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium); DiagnosticInfo(stringResource(R.string.volume_test_limitation)) }
+                Text(stringResource(R.string.volume_short_instruction), style = MaterialTheme.typography.bodySmall)
 
                 OutlinedButton(
                     onClick = { focusRequester.requestFocus(); volumeMessage = context.getString(R.string.press_volume_buttons_now) },
@@ -278,6 +282,7 @@ fun AdditionalHardwareDiagnostics(context: Context) {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) { Text(stringResource(R.string.live_sensor_tests), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium); DiagnosticInfo(stringResource(R.string.sensor_test_limitation)) }
+                Text(stringResource(R.string.sensor_short_instruction), style = MaterialTheme.typography.bodySmall)
 
                 Button(onClick = { sensorTestRunning = !sensorTestRunning }) {
                     Text(if (sensorTestRunning) stringResource(R.string.stop_sensor_test) else stringResource(R.string.start_sensor_test))

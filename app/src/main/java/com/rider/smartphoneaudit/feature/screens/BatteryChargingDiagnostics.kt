@@ -59,7 +59,7 @@ fun BatteryChargingDiagnostics(context: Context) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(com.rider.smartphoneaudit.R.string.battery), style = MaterialTheme.typography.titleMedium)
-            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Text(stringResource(com.rider.smartphoneaudit.R.string.battery_charge_details), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall); DiagnosticInfo(stringResource(com.rider.smartphoneaudit.R.string.battery_charge_limitation)) }
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Text(stringResource(com.rider.smartphoneaudit.R.string.battery_short_instruction), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall); DiagnosticInfo(stringResource(com.rider.smartphoneaudit.R.string.battery_charge_limitation)) }
             Text(stringResource(com.rider.smartphoneaudit.R.string.battery_charge_status, percent, status))
             Text(stringResource(com.rider.smartphoneaudit.R.string.battery_health_status, health, temperature, voltage))
             Text(stringResource(com.rider.smartphoneaudit.R.string.charging_source_value, source))
