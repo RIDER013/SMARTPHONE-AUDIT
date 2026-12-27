@@ -511,4 +511,11 @@
     <string name="sensor_short_instruction">फोन हळू हलवा आणि सेन्सरमधील बदल पाहा.</string>
     <string name="battery_short_instruction">चार्जर जोडा किंवा काढा आणि रीडिंग पुन्हा तपासा.</string>
     <string name="connectivity_short_instruction">Wi-Fi, Bluetooth, मोबाइल, GPS आणि USB ची सध्याची स्थिती तपासा.</string>
+    <string name="touch_grid_short_description">५ × ६ पूर्ण-स्क्रीन टच चाचणी</string>
+    <string name="camera_shortcut_description">समोरील, मागील कॅमेरा आणि फ्लॅश तपासा</string>
+    <string name="audio_shortcut_title">ऑडिओ आणि माइक</string>
+    <string name="audio_shortcut_description">स्पीकर, इअरपीस आणि मायक्रोफोन</string>
+    <string name="sensor_shortcut_title">सेन्सर आणि बॅटरी</string>
+    <string name="sensor_shortcut_description">बॅटरी रीडिंग आणि सेन्सर यादी</string>
+    <string name="display_black">काळा</string><string name="display_white">पांढरा</string><string name="display_red">लाल</string><string name="display_green">हिरवा</string><string name="display_blue">निळा</string>
 </resources>

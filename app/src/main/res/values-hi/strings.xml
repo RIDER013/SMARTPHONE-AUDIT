@@ -511,4 +511,11 @@
     <string name="sensor_short_instruction">फोन धीरे-धीरे हिलाएं और लाइव सेंसर बदलाव देखें।</string>
     <string name="battery_short_instruction">चार्जर जोड़ें या हटाएं, फिर रीडिंग रीफ़्रेश करें।</string>
     <string name="connectivity_short_instruction">Wi-Fi, Bluetooth, मोबाइल, GPS और USB की मौजूदा स्थिति देखें।</string>
+    <string name="touch_grid_short_description">5 × 6 फुल-स्क्रीन टच टेस्ट</string>
+    <string name="camera_shortcut_description">फ्रंट, रियर और फ्लैश जांच</string>
+    <string name="audio_shortcut_title">ऑडियो और माइक</string>
+    <string name="audio_shortcut_description">स्पीकर, ईयरपीस और माइक्रोफोन</string>
+    <string name="sensor_shortcut_title">सेंसर और बैटरी</string>
+    <string name="sensor_shortcut_description">बैटरी रीडिंग और सेंसर सूची</string>
+    <string name="display_black">काला</string><string name="display_white">सफेद</string><string name="display_red">लाल</string><string name="display_green">हरा</string><string name="display_blue">नीला</string>
 </resources>

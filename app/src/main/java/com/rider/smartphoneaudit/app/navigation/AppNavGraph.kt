@@ -164,7 +164,7 @@ fun AppNavGraph(screens: Map<String, ModuleScreen>, settingsRepository: Settings
                 ShortcutTestScreen(entry.arguments?.getString("testId").orEmpty())
             }
             composable(AppDestination.HARDWARE_INSPECTION.route) {
-                TestsHubScreen(settings.language) {
+                TestsHubScreen {
                     val screen = screens[AppDestination.HARDWARE_INSPECTION.route]
                     if (screen != null) screen { requested -> navController.navigate(AppDestination.resolve(requested)) { launchSingleTop = true } }
                 }
@@ -187,11 +187,11 @@ private fun AuditHomeScreen(database: AuditDatabase, navigate: (String) -> Unit)
     var query by remember { mutableStateOf("") }
     val shortcuts = listOf(
         AuditShortcut(localized(language, "Display", "डिस्प्ले", "डिस्प्ले"), localized(language, "Dead pixel & colour check", "डेड पिक्सेल और रंग जांच", "डेड पिक्सेल आणि रंग तपासणी"), Icons.Default.DisplaySettings, "display"),
-        AuditShortcut(stringResource(R.string.touch_grid_30), localized(language, "5 × 6 full-screen touch test", "5 × 6 फुल-स्क्रीन टच टेस्ट", "5 × 6 फुल-स्क्रीन टच टेस्ट"), Icons.Default.TouchApp, "touch"),
-        AuditShortcut(localized(language, "Camera", "कैमरा", "कॅमेरा"), localized(language, "Front, rear and flash check", "फ्रंट, रियर और फ्लैश जांच", "फ्रंट, रिअर आणि फ्लॅश तपासणी"), Icons.Default.CameraAlt, "camera"),
-        AuditShortcut(localized(language, "Audio & Mic", "ऑडियो और माइक", "ऑडिओ आणि माइक"), localized(language, "Speaker, earpiece and microphone", "स्पीकर, ईयरपीस और माइक्रोफोन", "स्पीकर, इअरपीस आणि मायक्रोफोन"), Icons.Default.GraphicEq, "audio"),
-        AuditShortcut(localized(language, "Sensors & Battery", "सेंसर और बैटरी", "सेन्सर आणि बॅटरी"), localized(language, "Battery readings and sensor inventory", "बैटरी रीडिंग और सेंसर सूची", "बॅटरी रीडिंग आणि सेन्सर यादी"), Icons.Default.BatteryChargingFull, "sensors"),
-        AuditShortcut(localized(language, "Connectivity", "कनेक्टिविटी", "कनेक्टिव्हिटी"), localized(language, "Wi-Fi, Bluetooth, GPS and network", "वाई-फाय, ब्लूटूथ, GPS आणि नेटवर्क", "वाय-फाय, ब्लूटूथ, GPS आणि नेटवर्क"), Icons.Default.Wifi, "connectivity")
+        AuditShortcut(stringResource(R.string.touch_grid_30), stringResource(R.string.touch_grid_short_description), Icons.Default.TouchApp, "touch"),
+        AuditShortcut(stringResource(R.string.camera_diagnostics), stringResource(R.string.camera_shortcut_description), Icons.Default.CameraAlt, "camera"),
+        AuditShortcut(stringResource(R.string.audio_shortcut_title), stringResource(R.string.audio_shortcut_description), Icons.Default.GraphicEq, "audio"),
+        AuditShortcut(stringResource(R.string.sensor_shortcut_title), stringResource(R.string.sensor_shortcut_description), Icons.Default.BatteryChargingFull, "sensors"),
+        AuditShortcut(stringResource(R.string.connectivity), localized(language, "Wi-Fi, Bluetooth, GPS and network", "वाई-फाय, ब्लूटूथ, GPS आणि नेटवर्क", "वाय-फाय, ब्लूटूथ, GPS आणि नेटवर्क"), Icons.Default.Wifi, "connectivity")
     )
     val filtered = shortcuts.filter { (it.title + it.detail).contains(query, ignoreCase = true) }
     val passed = records.count { it.status == "PASS" || it.status == "MEASURED" || it.status == "GUIDED" }
@@ -264,7 +264,7 @@ private fun AuditHomeScreen(database: AuditDatabase, navigate: (String) -> Unit)
 }
 
 @Composable
-private fun TestsHubScreen(language: String, content: @Composable () -> Unit) {
+private fun TestsHubScreen(content: @Composable () -> Unit) {
     var showDisplay by remember { mutableStateOf(false) }
     var showTouch by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
@@ -281,7 +281,7 @@ private fun TestsHubScreen(language: String, content: @Composable () -> Unit) {
 @Composable
 private fun DisplayUniformityDialog(onClose: () -> Unit) {
     val colours = listOf(Color.Black, Color.White, Color(0xFFEF4444), Color(0xFF22C55E), Color(0xFF3B82F6))
-    val labels = listOf("BLACK", "WHITE", "RED", "GREEN", "BLUE")
+    val labels = listOf(stringResource(R.string.display_black), stringResource(R.string.display_white), stringResource(R.string.display_red), stringResource(R.string.display_green), stringResource(R.string.display_blue))
     var index by remember { mutableIntStateOf(0) }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         ImmersiveHomeDialogSystemUi()
@@ -370,7 +370,7 @@ private fun TouchGridDialog(onClose: () -> Unit) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.marked_count, touched.size), color = Color.White)
                 TextButton(onClick = { touched = emptySet() }) { Text(stringResource(R.string.reset), color = Color.White) }
-                TextButton(onClick = onClose) { Text("Exit", color = Color.White) }
+                TextButton(onClick = onClose) { Text(stringResource(R.string.exit), color = Color.White) }
             }
         }
     }
@@ -383,12 +383,12 @@ private fun ShortcutTestScreen(testId: String) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             when (testId) {
-                "display" -> "Display colour test"
-                "touch" -> "Touch Grid (30)"
-                "camera" -> "Camera diagnostics"
-                "audio" -> "Audio and microphone diagnostics"
-                "sensors" -> "Sensors and battery diagnostics"
-                else -> "Connectivity diagnostics"
+                "display" -> stringResource(R.string.display_uniformity)
+                "touch" -> stringResource(R.string.touch_grid_30)
+                "camera" -> stringResource(R.string.camera_diagnostics)
+                "audio" -> stringResource(R.string.audio_shortcut_title)
+                "sensors" -> stringResource(R.string.sensor_shortcut_title)
+                else -> stringResource(R.string.connectivity)
             },
             style = MaterialTheme.typography.headlineSmall
         )

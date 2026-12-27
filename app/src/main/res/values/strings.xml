@@ -511,4 +511,11 @@
     <string name="sensor_short_instruction">Move the phone slowly and watch for live sensor changes.</string>
     <string name="battery_short_instruction">Connect or disconnect the charger, then refresh the readings.</string>
     <string name="connectivity_short_instruction">Check the current Wi-Fi, Bluetooth, mobile, GPS and USB states.</string>
+    <string name="touch_grid_short_description">5 × 6 full-screen touch test</string>
+    <string name="camera_shortcut_description">Front, rear and flash check</string>
+    <string name="audio_shortcut_title">Audio &amp; Mic</string>
+    <string name="audio_shortcut_description">Speaker, earpiece and microphone</string>
+    <string name="sensor_shortcut_title">Sensors &amp; Battery</string>
+    <string name="sensor_shortcut_description">Battery readings and sensor inventory</string>
+    <string name="display_black">BLACK</string><string name="display_white">WHITE</string><string name="display_red">RED</string><string name="display_green">GREEN</string><string name="display_blue">BLUE</string>
 </resources>
