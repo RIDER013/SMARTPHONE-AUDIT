@@ -4,6 +4,8 @@ import android.Manifest
 import android.bluetooth.BluetoothManager
 import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.ContextWrapper
+import android.app.Activity
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
@@ -135,6 +137,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
     var showPowerPrompt by remember { mutableStateOf(false) }
     var leftForPowerCycle by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("RIDER Test Assistant is ready. All checks run locally on this phone.") }
+    var retrySignal by remember { mutableIntStateOf(0) }
     val currentSessionId = session?.id ?: -1L
     val records by db.auditTestRecordDao().observeForInspection(currentSessionId).collectAsState(initial = emptyList())
     val index = session?.assistantIndex ?: 0
@@ -177,8 +180,10 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
             session = updated
         }
         hardwareReady = false
-        permissionDenied = false
-        permissionPermanent = false
+        if (status != "SKIPPED") {
+            permissionDenied = false
+            permissionPermanent = false
+        }
         permissionAsked = false
         sensorDetected = false
         sensorReading = ""
@@ -252,7 +257,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
         loading = false
     }
 
-    LaunchedEffect(session?.id, index, paused, step?.id) {
+    LaunchedEffect(session?.id, index, paused, step?.id, retrySignal) {
         val active = session ?: return@LaunchedEffect
         val current = step ?: run {
             if (!active.isCompleted && active.assistantIndex >= assistantPlan.size) {
@@ -360,9 +365,14 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
         }
     }
 
-    LaunchedEffect(step?.id, hardwareReady, paused) {
+    LaunchedEffect(step?.id, hardwareReady, paused, retrySignal) {
         val current = step ?: return@LaunchedEffect
-        if (paused || !hardwareReady) return@LaunchedEffect
+        if (paused) return@LaunchedEffect
+        if (current.kind == AssistantKind.BLUETOOTH && bluetoothPermissionGranted && !hardwareReady) {
+            hardwareReady = true
+            return@LaunchedEffect
+        }
+        if (!hardwareReady) return@LaunchedEffect
         when (current.kind) {
             AssistantKind.BLUETOOTH -> {
                 val manager = context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
@@ -453,7 +463,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
         }
     }
 
-    LaunchedEffect(step?.id, paused) {
+    LaunchedEffect(step?.id, paused, retrySignal) {
         val current = step ?: return@LaunchedEffect
         if (paused) return@LaunchedEffect
         if (current.kind == AssistantKind.SENSOR) {
@@ -472,7 +482,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
         }
     }
 
-    DisposableEffect(step?.id, paused) {
+    DisposableEffect(step?.id, paused, retrySignal) {
         val current = step
         val manager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
         val sensor = if (current?.kind == AssistantKind.SENSOR) manager.getDefaultSensor(assistantSensorType(current.id)) else null
@@ -531,7 +541,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
         onDispose { if (receiver != null) runCatching { context.unregisterReceiver(receiver) } }
     }
 
-    DisposableEffect(lifecycleOwner, step?.id, paused) {
+    DisposableEffect(lifecycleOwner, step?.id, paused, retrySignal) {
         val current = step
         val observer = LifecycleEventObserver { _, event ->
             if (current?.kind == AssistantKind.POWER && !paused) {
@@ -604,6 +614,20 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
         }
     }
 
+    fun retryFailed() {
+        val active = session ?: return
+        val failedRecord = records.firstOrNull { it.status == "FAIL" } ?: return
+        val failedIndex = assistantPlan.indexOfFirst { it.id == failedRecord.testId }
+        if (failedIndex < 0) return
+        scope.launch {
+            val updated = active.copy(assistantIndex = failedIndex, assistantPaused = false, isCompleted = false, completedAt = null)
+            db.inspectionDao().update(updated)
+            session = updated
+            retrySignal++
+            message = "Retrying failed checks. Previously completed passing checks will be kept."
+        }
+    }
+
     val currentIndex = index.coerceIn(0, assistantPlan.lastIndex)
     val passed = records.count { it.status == "PASS" }
     val failed = records.count { it.status == "FAIL" }
@@ -643,7 +667,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
                 }
             }
             Button(onClick = { retryFailed() }, enabled = failed > 0, modifier = Modifier.fillMaxWidth()) { Text("Retry failed") }
-            Button(onClick = { createAssistantPdf(context, db, session!!, records) }, modifier = Modifier.fillMaxWidth()) { Text("Create PDF report") }
+            Button(onClick = { scope.launch { createAssistantPdf(context, db, session!!, records) } }, modifier = Modifier.fillMaxWidth()) { Text("Create PDF report") }
             OutlinedButton(onClick = { navigate("dashboard") }, modifier = Modifier.fillMaxWidth()) { Text("Back to Audit") }
         } else {
             val current = step ?: assistantPlan.last()
@@ -713,7 +737,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { scope.launch { val active = session ?: return@launch; db.inspectionDao().update(active.copy(assistantPaused = !paused)); session = active.copy(assistantPaused = !paused) } }, modifier = Modifier.weight(1f)) { Text(if (paused) "Resume" else "Pause") }
                 OutlinedButton(onClick = { scope.launch { advance("SKIPPED", "User skipped this test.") } }, modifier = Modifier.weight(1f)) { Text("Skip") }
-                OutlinedButton(onClick = { scope.launch { val active = session ?: return@launch; db.auditTestRecordDao().deleteForTest(active.id, current.id); message = "Current test reset. Start it again."; hardwareReady = false } }, modifier = Modifier.weight(1f)) { Text("Retry") }
+                OutlinedButton(onClick = { scope.launch { val active = session ?: return@launch; db.auditTestRecordDao().deleteForTest(active.id, current.id); message = "Current test reset. Start it again."; hardwareReady = false; retrySignal++ } }, modifier = Modifier.weight(1f)) { Text("Retry") }
             }
             OutlinedButton(onClick = { scope.launch { val active = session ?: return@launch; val pausedSession = active.copy(assistantPaused = true); db.inspectionDao().update(pausedSession); session = pausedSession; navigate("dashboard") } }, modifier = Modifier.fillMaxWidth()) { Text("Stop and save progress") }
         }
@@ -805,14 +829,16 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
     )
 }
 
-private fun shouldShowRequestPermissionRationale(context: Context, permission: String): Boolean =
-    (context as? androidx.activity.ComponentActivity)?.shouldShowRequestPermissionRationale(permission) == true
-
-private fun retryFailed() {
-    // Placeholder replaced by the screen-scoped retry callback below.
+private fun shouldShowRequestPermissionRationale(context: Context, permission: String): Boolean {
+    var current: Context? = context
+    while (current != null) {
+        if (current is Activity) return current.shouldShowRequestPermissionRationale(permission)
+        current = (current as? ContextWrapper)?.baseContext
+    }
+    return false
 }
 
-private fun createAssistantPdf(context: Context, db: AuditDatabase, session: InspectionSessionEntity, records: List<AuditTestRecordEntity>) {
+private suspend fun createAssistantPdf(context: Context, db: AuditDatabase, session: InspectionSessionEntity, records: List<AuditTestRecordEntity>) {
     runCatching {
         val directory = File(context.filesDir, "reports").apply { mkdirs() }
         val reference = UUID.randomUUID().toString()
@@ -851,13 +877,11 @@ private fun createAssistantPdf(context: Context, db: AuditDatabase, session: Ins
         file.outputStream().use { pdf.writeTo(it) }
         pdf.close()
         val qr = "SMARTPHONE AUDIT\nDate: ${DateFormat.getDateInstance().format(Date(session.createdAt))}\nRef: ${reference.take(8)}\nPass: ${records.count { it.status == "PASS" }}\nFail: ${records.count { it.status == "FAIL" }}"
-        kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            db.reportRecordDao().insert(ReportRecordEntity(
-                inspectionId = session.id, reportReference = reference, fileName = fileName,
-                appVersion = "1.0.0", includeIdentifiers = false, includeNotes = false,
-                includeMeasurements = true, qrPayload = qr
-            ))
-        }
+        db.reportRecordDao().insert(ReportRecordEntity(
+            inspectionId = session.id, reportReference = reference, fileName = fileName,
+            appVersion = "1.0.0", includeIdentifiers = false, includeNotes = false,
+            includeMeasurements = true, qrPayload = qr
+        ))
         val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "application/pdf"
