@@ -633,4 +633,27 @@
     <string name="assistant_power_body">Did the phone lock and unlock successfully using the physical power button?</string>
     <string name="assistant_info_title">Test limitations</string>
     <string name="assistant_info_body">This result covers only the action or reading shown. It does not certify component health, accuracy, or future performance.</string>
+    <string name="assistant_resume_session">Resume unfinished session</string>
+    <string name="assistant_resume_button">Resume</string>
+    <string name="assistant_passed_count">Passed: %1$d</string>
+    <string name="assistant_failed_count">Failed: %1$d</string>
+    <string name="assistant_skipped_count">Skipped: %1$d</string>
+    <string name="assistant_unavailable_count">Unavailable: %1$d · Inconclusive: %2$d</string>
+    <string name="assistant_progress_count">Progress %1$d/%2$d</string>
+    <string name="assistant_volume_values">Volume Up: %1$s · Volume Down: %2$s</string>
+    <string name="assistant_touch_grid_count">Touch Grid · %1$d/30</string>
+    <string name="assistant_marked_count">Marked %1$d/30</string>
+    <string name="assistant_tap_change">%1$s · Tap to change</string>
+    <string name="assistant_power_prompt_message">Lock the phone with the power button, unlock it, and return to this screen.</string>
+    <string name="assistant_current_test_reset">Current test reset. Start it again.</string>
+    <string name="assistant_volume_detected">Detected</string>
+    <string name="assistant_volume_waiting">Waiting</string>
+    <string name="assistant_passed_recorded">Passed / recorded</string>
+    <string name="assistant_failed_label">Failed</string>
+    <string name="assistant_skipped_label">Skipped</string>
+    <string name="assistant_unavailable_label">Unavailable</string>
+    <string name="assistant_inconclusive_label">Inconclusive</string>
+    <string name="assistant_not_tested_label">Not tested</string>
+    <string name="assistant_yes_pass">Yes · Pass</string>
+    <string name="assistant_no_fail">No · Fail</string>
 </resources>

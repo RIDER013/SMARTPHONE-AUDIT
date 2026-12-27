@@ -416,39 +416,3 @@ The implementation design should account for these logical records, with final s
 
 ### 12.12 Scope-control rule
 This feature specification is the planning baseline for Smartphone Audit. Before implementation, convert every feature into an implementation checklist with acceptance criteria and capability-dependent behaviour. If a feature cannot be supported reliably on a given device or Android version, implement an honest unavailable/inconclusive state rather than simulating success. Any scope change should be documented here before it is treated as part of the product.
-
-
-
-## 13. Initial implementation committed to main
-
-The first native Android source implementation is now present on the `main` branch.
-
-### Project foundation
-- Single native Android app module using Kotlin, Jetpack Compose and Material 3.
-- Android SDK 36 target, minimum SDK 24 and Java 17.
-- Room local database for customers, devices, inspection sessions, test records, repair records and technician notes.
-- DataStore preferences for language, theme, sound, haptics and offline preference.
-- Shared result/reliability/comparison/intelligence engines.
-- `createModuleScreenRegistry()` connects all eight navigation destinations to Compose screens.
-- GitHub Actions workflow runs JVM unit tests and assembles a debug APK.
-
-### Initial module implementation
-1. Smart Dashboard: device overview, local device/session counts and quick navigation.
-2. Core Engines: shared capability, reliability, classification, comparison, report metadata and offline explanation rules.
-3. Hardware Inspection: records battery charge level, internal storage and sensor presence; the UI identifies additional checks as guided/manual.
-4. Smart Intelligence: local explanations for saved test records.
-5. Device Passport: creates a local PDF report and opens Android sharing.
-6. Repair Intelligence: compares matching saved test records across two sessions for the same device.
-7. Repair Shop: customer/device profiles, inspection-linked service jobs, technician/work notes, status progression, acknowledgement records, search/filter, PDF handover reports and linked deletion.
-8. Settings & Quality: preferences, privacy notes and a release acceptance checklist.
-
-### Known implementation limits — not release-ready
-- Camera front/rear preview and temporary capture verification are implemented with CameraX; temporary captures are deleted immediately and are not added to reports. Microphone recording and in-app playback verification are implemented with explicit runtime permission and user controls. Touch diagnostics include a tap-coverage grid, concurrent pointer counting and transform gesture feedback. Hardware outcomes remain user/device dependent and are not certified automatically.
-- Sensor status currently indicates sensor presence, not calibrated sensor performance.
-- Repair Shop now supports customer profiles, multiple linked devices, inspection history, service intake, job status progression, technician/work notes, customer acknowledgement timestamps, searchable/status-filtered job lists, customer-ready PDF reports and linked-record deletion. Local JSON backup/restore supports validated merge with ID remapping or explicit replace, within a Room transaction. Physical-device and data-recovery acceptance tests are still required.
-- App-wide language and theme application are wired through the locale/theme settings. The English and Hindi resource key sets are aligned; complete screen-by-screen translation QA remains. The offline preference is not a network firewall.
-- Device Passport now has a preview-before-share flow, opt-in device identifiers and notes, optional measurements, a locally encoded QR reference, multi-page PDF wrapping, Android Sharesheet export and persisted report history. The QR reference is offline-only and is not a hosted URL.
-- Room v1→v3 migrations and transactional local backup/restore are implemented. Backup schema v2 carries report, comparison and retest history while retaining v1 import compatibility. Migration/restore recovery, automated privacy/network verification, API/device matrix and physical-device tests remain to be validated.
- No hardware test may be represented as passed unless it was actually performed.
-
-The implementation is a working foundation and initial module integration, not a claim that every feature in Section 12 is complete.

@@ -633,4 +633,27 @@
     <string name="assistant_power_body">प्रत्यक्ष पॉवर बटण वापरून फोन यशस्वीरीत्या लॉक आणि अनलॉक झाला का?</string>
     <string name="assistant_info_title">चाचणीच्या मर्यादा</string>
     <string name="assistant_info_body">हा निकाल केवळ दाखवलेल्या कृती किंवा रीडिंगपुरता मर्यादित आहे. तो घटकाची स्थिती, अचूकता किंवा भविष्यातील कार्यक्षमतेचे प्रमाणपत्र नाही.</string>
+    <string name="assistant_resume_session">अपूर्ण सत्र पुन्हा सुरू करा</string>
+    <string name="assistant_resume_button">पुन्हा सुरू करा</string>
+    <string name="assistant_passed_count">उत्तीर्ण: %1$d</string>
+    <string name="assistant_failed_count">अयशस्वी: %1$d</string>
+    <string name="assistant_skipped_count">वगळले: %1$d</string>
+    <string name="assistant_unavailable_count">अनुपलब्ध: %1$d · अनिर्णित: %2$d</string>
+    <string name="assistant_progress_count">प्रगती %1$d/%2$d</string>
+    <string name="assistant_volume_values">व्हॉल्यूम अप: %1$s · व्हॉल्यूम डाउन: %2$s</string>
+    <string name="assistant_touch_grid_count">टच ग्रिड · %1$d/30</string>
+    <string name="assistant_marked_count">नोंदवले %1$d/30</string>
+    <string name="assistant_tap_change">%1$s · बदलण्यासाठी टॅप करा</string>
+    <string name="assistant_power_prompt_message">पॉवर बटणाने फोन लॉक करा, अनलॉक करा आणि या स्क्रीनवर परत या.</string>
+    <string name="assistant_current_test_reset">सध्याची चाचणी रीसेट झाली. ती पुन्हा सुरू करा.</string>
+    <string name="assistant_volume_detected">आढळले</string>
+    <string name="assistant_volume_waiting">प्रतीक्षेत</string>
+    <string name="assistant_passed_recorded">उत्तीर्ण / नोंदवले</string>
+    <string name="assistant_failed_label">अयशस्वी</string>
+    <string name="assistant_skipped_label">वगळले</string>
+    <string name="assistant_unavailable_label">अनुपलब्ध</string>
+    <string name="assistant_inconclusive_label">अनिर्णित</string>
+    <string name="assistant_not_tested_label">चाचणी झाली नाही</string>
+    <string name="assistant_yes_pass">होय · उत्तीर्ण</string>
+    <string name="assistant_no_fail">नाही · अयशस्वी</string>
 </resources>

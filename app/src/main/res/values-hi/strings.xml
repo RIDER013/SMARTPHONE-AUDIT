@@ -633,4 +633,27 @@
     <string name="assistant_power_body">क्या भौतिक पावर बटन से फोन सफलतापूर्वक लॉक और अनलॉक हुआ?</string>
     <string name="assistant_info_title">जांच की सीमाएं</string>
     <string name="assistant_info_body">यह परिणाम केवल दिखाई गई जांच या रीडिंग तक सीमित है। यह पुर्जे की स्थिति, सटीकता या भविष्य के प्रदर्शन का प्रमाणन नहीं है।</string>
+    <string name="assistant_resume_session">अधूरा सत्र फिर शुरू करें</string>
+    <string name="assistant_resume_button">फिर शुरू करें</string>
+    <string name="assistant_passed_count">पास: %1$d</string>
+    <string name="assistant_failed_count">असफल: %1$d</string>
+    <string name="assistant_skipped_count">छोड़े गए: %1$d</string>
+    <string name="assistant_unavailable_count">उपलब्ध नहीं: %1$d · अनिर्णायक: %2$d</string>
+    <string name="assistant_progress_count">प्रगति %1$d/%2$d</string>
+    <string name="assistant_volume_values">वॉल्यूम अप: %1$s · वॉल्यूम डाउन: %2$s</string>
+    <string name="assistant_touch_grid_count">टच ग्रिड · %1$d/30</string>
+    <string name="assistant_marked_count">चिह्नित %1$d/30</string>
+    <string name="assistant_tap_change">%1$s · बदलने के लिए टैप करें</string>
+    <string name="assistant_power_prompt_message">पावर बटन से फोन लॉक करें, अनलॉक करें और इस स्क्रीन पर लौटें।</string>
+    <string name="assistant_current_test_reset">मौजूदा जांच रीसेट हुई। इसे फिर शुरू करें।</string>
+    <string name="assistant_volume_detected">पहचाना गया</string>
+    <string name="assistant_volume_waiting">प्रतीक्षा में</string>
+    <string name="assistant_passed_recorded">पास / दर्ज</string>
+    <string name="assistant_failed_label">असफल</string>
+    <string name="assistant_skipped_label">छोड़ा गया</string>
+    <string name="assistant_unavailable_label">उपलब्ध नहीं</string>
+    <string name="assistant_inconclusive_label">अनिर्णायक</string>
+    <string name="assistant_not_tested_label">जांच नहीं हुई</string>
+    <string name="assistant_yes_pass">हां · पास</string>
+    <string name="assistant_no_fail">नहीं · असफल</string>
 </resources>
