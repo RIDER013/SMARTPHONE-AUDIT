@@ -153,7 +153,11 @@ object InspectionComparisonEngine {
                 ComparisonOutcome.NOT_RETESTED -> "Not retested in the later inspection."
                 ComparisonOutcome.UNAVAILABLE -> "One of the selected checks was unavailable; no condition comparison is possible."
                 ComparisonOutcome.MEASUREMENT_CHANGED -> "Recorded measurement changed from ${old?.measuredValue} to ${new?.measuredValue} ${new?.unit.orEmpty()}; direction is not interpreted as better or worse."
-                ComparisonOutcome.STATUS_CHANGED -> "Recorded status changed from ${old?.status} to ${new?.status}; condition direction cannot be inferred."
+                ComparisonOutcome.STATUS_CHANGED -> if (old?.status == "SKIPPED" || new?.status == "SKIPPED") {
+                    "A check was skipped in one inspection; no hardware condition or failure can be inferred."
+                } else {
+                    "Recorded status changed from ${old?.status} to ${new?.status}; condition direction cannot be inferred."
+                }
             }
             ComparisonItem(key, old?.status, new?.status, old?.measuredValue, new?.measuredValue, summary, outcome)
         }
