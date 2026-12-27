@@ -29,8 +29,9 @@ object TestReliabilityEngine {
 
 object ResultClassificationEngine {
     fun severity(status: TestStatus): IssueSeverity = when (status) {
-        TestStatus.MEASURED, TestStatus.GUIDED, TestStatus.UNAVAILABLE -> IssueSeverity.INFORMATIONAL
-        TestStatus.INCONCLUSIVE, TestStatus.NOT_TESTED -> IssueSeverity.ATTENTION
+        TestStatus.PASS, TestStatus.MEASURED, TestStatus.GUIDED, TestStatus.UNAVAILABLE -> IssueSeverity.INFORMATIONAL
+        TestStatus.FAIL -> IssueSeverity.CRITICAL
+        TestStatus.SKIPPED, TestStatus.INCONCLUSIVE, TestStatus.NOT_TESTED -> IssueSeverity.ATTENTION
     }
 }
 
