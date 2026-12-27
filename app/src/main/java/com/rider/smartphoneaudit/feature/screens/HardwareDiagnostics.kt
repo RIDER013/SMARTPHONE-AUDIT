@@ -54,13 +54,17 @@ import java.util.concurrent.Executor
 import kotlin.math.floor
 
 @Composable
-fun CameraMicrophoneDiagnostics(context: Context) {
+fun CameraMicrophoneDiagnostics(context: Context, focus: String? = null) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(auditText("Camera diagnostics"), style = MaterialTheme.typography.titleLarge)
-        CameraDiagnosticCard(context)
-        HorizontalDivider()
-        Text(auditText("Microphone diagnostics"), style = MaterialTheme.typography.titleLarge)
-        MicrophoneDiagnosticCard(context)
+        if (focus == null || focus == "camera") {
+            Text(auditText("Camera diagnostics"), style = MaterialTheme.typography.titleLarge)
+            CameraDiagnosticCard(context)
+        }
+        if (focus == null) HorizontalDivider()
+        if (focus == null || focus == "audio") {
+            Text(auditText("Microphone diagnostics"), style = MaterialTheme.typography.titleLarge)
+            MicrophoneDiagnosticCard(context)
+        }
     }
 }
 
