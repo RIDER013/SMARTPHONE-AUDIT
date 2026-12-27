@@ -120,6 +120,9 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
     var session by remember { mutableStateOf<InspectionSessionEntity?>(null) }
     var resumable by remember { mutableStateOf<InspectionSessionEntity?>(null) }
     var loading by remember { mutableStateOf(true) }
+    val availableDevices by db.deviceDao().observeAll().collectAsState(initial = emptyList())
+    var selectedDeviceId by remember { mutableStateOf<Long?>(null) }
+    var devicePickerExpanded by remember { mutableStateOf(false) }
     var permissionDenied by remember { mutableStateOf(false) }
     var permissionPermanent by remember { mutableStateOf(false) }
     var permissionAsked by remember { mutableStateOf(false) }
@@ -206,7 +209,8 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
                     session = existing.copy(assistantPaused = false)
                     db.inspectionDao().update(existing.copy(assistantPaused = false))
                 } else {
-                    val deviceId = db.withTransaction {
+                    val selectedDevice = selectedDeviceId?.let { db.deviceDao().getById(it) }
+                    val deviceId = selectedDevice?.id ?: db.withTransaction {
                         val matching = db.deviceDao().getAll().filter {
                             it.customerId == null &&
                                 it.manufacturer.equals(Build.MANUFACTURER.orEmpty(), true) &&
@@ -561,7 +565,19 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
         permissionAsked = true
         when (current.kind) {
             AssistantKind.BLUETOOTH -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) bluetoothPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT) else hardwareReady = true
-            AssistantKind.FLASH, AssistantKind.CAMERA -> cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+            AssistantKind.FLASH -> {
+                val manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+                val flashId = runCatching { manager.cameraIdList.firstOrNull { manager.getCameraCharacteristics(it).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true } }.getOrNull()
+                if (flashId == null) scope.launch { advance("UNAVAILABLE", "No flashlight is exposed on this device.") }
+                else cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+            }
+            AssistantKind.CAMERA -> {
+                val manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+                val facing = if (current.id == "camera.front") android.hardware.camera2.CameraCharacteristics.LENS_FACING_FRONT else android.hardware.camera2.CameraCharacteristics.LENS_FACING_BACK
+                val exists = runCatching { manager.cameraIdList.any { manager.getCameraCharacteristics(it).get(android.hardware.camera2.CameraCharacteristics.LENS_FACING) == facing } }.getOrDefault(false)
+                if (!exists) scope.launch { advance("UNAVAILABLE", "The requested camera is not exposed on this device.") }
+                else cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+            }
             AssistantKind.MICROPHONE -> micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
             else -> Unit
         }
@@ -649,6 +665,19 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
                         Text("${available.title} · Step ${available.assistantIndex + 1} of ${assistantPlan.size}")
                         Button(onClick = { startSession(available) }, modifier = Modifier.fillMaxWidth()) { Text("Resume unfinished session") }
                     }
+                }
+            }
+            OutlinedButton(onClick = { devicePickerExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                val selected = availableDevices.firstOrNull { it.id == selectedDeviceId }
+                Text(selected?.let { "Selected device: ${it.label.ifBlank { it.manufacturer + " " + it.model }}" } ?: "This phone (automatic)")
+            }
+            DropdownMenu(expanded = devicePickerExpanded, onDismissRequest = { devicePickerExpanded = false }) {
+                DropdownMenuItem(text = { Text("This phone (automatic)") }, onClick = { selectedDeviceId = null; devicePickerExpanded = false })
+                availableDevices.forEach { device ->
+                    DropdownMenuItem(
+                        text = { Text(device.label.ifBlank { device.manufacturer + " " + device.model }) },
+                        onClick = { selectedDeviceId = device.id; devicePickerExpanded = false }
+                    )
                 }
             }
             Button(onClick = { startSession() }, modifier = Modifier.fillMaxWidth()) { Text("Start Full Audit") }
