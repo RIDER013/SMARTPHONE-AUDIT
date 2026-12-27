@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.input.pointer.pointerInput
@@ -107,7 +108,7 @@ fun AppNavGraph(screens: Map<String, ModuleScreen>, settingsRepository: Settings
                     ) {
                         Icon(if (isDark) Icons.Default.LightMode else Icons.Default.NightsStay, null, Modifier.size(14.dp))
                         Spacer(Modifier.width(5.dp))
-                        Text(if (isDark) localized(settings.language, "Day", "दिन", "दिवस") else localized(settings.language, "Night", "रात", "रात्र"), style = MaterialTheme.typography.labelSmall)
+                        Text(if (isDark) stringResource(R.string.theme_light) else stringResource(R.string.theme_dark), style = MaterialTheme.typography.labelSmall)
                     }
                     IconButton(onClick = { navController.navigate(AppDestination.SETTINGS_QUALITY.route) { launchSingleTop = true } }, modifier = Modifier.size(34.dp)) {
                         Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.nav_settings), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -186,12 +187,12 @@ private fun AuditHomeScreen(database: AuditDatabase, navigate: (String) -> Unit)
     val records by database.auditTestRecordDao().observeAll().collectAsState(initial = emptyList())
     var query by remember { mutableStateOf("") }
     val shortcuts = listOf(
-        AuditShortcut(localized(language, "Display", "डिस्प्ले", "डिस्प्ले"), localized(language, "Dead pixel & colour check", "डेड पिक्सेल और रंग जांच", "डेड पिक्सेल आणि रंग तपासणी"), Icons.Default.DisplaySettings, "display"),
+        AuditShortcut(stringResource(R.string.display_uniformity), stringResource(R.string.display_short_instruction), Icons.Default.DisplaySettings, "display"),
         AuditShortcut(stringResource(R.string.touch_grid_30), stringResource(R.string.touch_grid_short_description), Icons.Default.TouchApp, "touch"),
         AuditShortcut(stringResource(R.string.camera_diagnostics), stringResource(R.string.camera_shortcut_description), Icons.Default.CameraAlt, "camera"),
         AuditShortcut(stringResource(R.string.audio_shortcut_title), stringResource(R.string.audio_shortcut_description), Icons.Default.GraphicEq, "audio"),
         AuditShortcut(stringResource(R.string.sensor_shortcut_title), stringResource(R.string.sensor_shortcut_description), Icons.Default.BatteryChargingFull, "sensors"),
-        AuditShortcut(stringResource(R.string.connectivity), localized(language, "Wi-Fi, Bluetooth, GPS and network", "वाई-फाय, ब्लूटूथ, GPS आणि नेटवर्क", "वाय-फाय, ब्लूटूथ, GPS आणि नेटवर्क"), Icons.Default.Wifi, "connectivity")
+        AuditShortcut(stringResource(R.string.connectivity), stringResource(R.string.connectivity_short_instruction), Icons.Default.Wifi, "connectivity")
     )
     val filtered = shortcuts.filter { (it.title + it.detail).contains(query, ignoreCase = true) }
     val passed = records.count { it.status == "PASS" || it.status == "MEASURED" || it.status == "GUIDED" }
