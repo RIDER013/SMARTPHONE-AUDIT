@@ -84,107 +84,33 @@ import kotlin.math.abs
 private enum class AssistantKind { AUTO, BLUETOOTH, CONFIRM, FLASH, MICROPHONE, CAMERA, TOUCH, MULTITOUCH, VOLUME, SENSOR, CHARGER, DISPLAY, POWER }
 private data class AssistantStep(val id: String, val title: String, val group: String, val kind: AssistantKind, val instruction: String)
 
-private val assistantPlan = listOf(
-    AssistantStep("device.info", "Device information", "A · Automatic", AssistantKind.AUTO, "Reading manufacturer, model, Android version and API level."),
-    AssistantStep("battery.readings", "Battery readings", "A · Automatic", AssistantKind.AUTO, "Reading battery level, charging state, temperature and voltage."),
-    AssistantStep("storage.internal", "Internal storage", "A · Automatic", AssistantKind.AUTO, "Reading available and total internal storage."),
-    AssistantStep("memory.ram", "RAM", "A · Automatic", AssistantKind.AUTO, "Reading Android memory information."),
-    AssistantStep("sensors.presence", "Sensor presence", "A · Automatic", AssistantKind.AUTO, "Checking accelerometer, gyroscope, compass, proximity and light sensor availability."),
-    AssistantStep("connectivity.wifi", "Wi-Fi state", "A · Automatic", AssistantKind.AUTO, "Checking Wi-Fi hardware availability and current state."),
-    AssistantStep("connectivity.bluetooth", "Bluetooth state", "A · Automatic", AssistantKind.BLUETOOTH, "Checking Bluetooth hardware and adapter state. Android may ask for nearby-device permission."),
-    AssistantStep("connectivity.network", "Network state", "A · Automatic", AssistantKind.AUTO, "Checking the active network transport."),
-    AssistantStep("flashlight", "Flashlight", "B · Confirm", AssistantKind.FLASH, "The app will briefly turn on the phone flashlight. Confirm whether it lit."),
-    AssistantStep("vibration", "Vibration", "B · Confirm", AssistantKind.CONFIRM, "The app will trigger a short vibration. Confirm whether you felt it."),
-    AssistantStep("audio.speaker", "Loudspeaker", "B · Confirm", AssistantKind.CONFIRM, "The app will play a short tone through the loudspeaker. Confirm whether you heard it."),
-    AssistantStep("audio.earpiece", "Earpiece", "B · Confirm", AssistantKind.CONFIRM, "The app will route a short tone to the earpiece. Confirm whether you heard it there."),
-    AssistantStep("microphone", "Microphone record and playback", "B · Confirm", AssistantKind.MICROPHONE, "The app records a short temporary sample and plays it back. Confirm whether playback is clear."),
-    AssistantStep("camera.rear", "Rear camera", "B · Confirm", AssistantKind.CAMERA, "The app will open the rear camera briefly. Confirm whether it activated."),
-    AssistantStep("camera.front", "Front camera", "B · Confirm", AssistantKind.CAMERA, "The app will open the front camera briefly. Confirm whether it activated."),
-    AssistantStep("touch.grid", "Full-screen touch grid", "C · Detected action", AssistantKind.TOUCH, "Drag or tap every cell in the 5 × 6 grid. The app counts touched cells."),
-    AssistantStep("touch.multitouch", "Multi-touch", "C · Detected action", AssistantKind.MULTITOUCH, "Place at least two fingers on the test area together. The app detects simultaneous pointers."),
-    AssistantStep("buttons.volume", "Volume buttons", "C · Detected action", AssistantKind.VOLUME, "Press physical Volume Up and Volume Down once each while this test is active."),
-    AssistantStep("sensor.accelerometer", "Accelerometer", "C · Detected action", AssistantKind.SENSOR, "Move or gently tilt the phone. The app detects a change in accelerometer values."),
-    AssistantStep("sensor.gyroscope", "Gyroscope", "C · Detected action", AssistantKind.SENSOR, "Gently rotate the phone. The app detects a change in gyroscope values."),
-    AssistantStep("sensor.compass", "Compass / magnetometer", "C · Detected action", AssistantKind.SENSOR, "Slowly rotate the phone. The app detects a change in magnetic-field values."),
-    AssistantStep("sensor.proximity", "Proximity sensor", "C · Detected action", AssistantKind.SENSOR, "Move your hand near and away from the proximity sensor."),
-    AssistantStep("sensor.light", "Ambient light sensor", "C · Detected action", AssistantKind.SENSOR, "Shade and unshade the light sensor to change its reading."),
-    AssistantStep("charger.connect", "Charger connection", "C · Detected action", AssistantKind.CHARGER, "Connect a charger while this test is active. The app detects the power-connected event."),
-    AssistantStep("display.colors", "Screen colours", "D · Visual check", AssistantKind.DISPLAY, "Tap to cycle full-screen black, white, red, green and blue. Then report any visible defect."),
-    AssistantStep("power.lock", "Power button lock and unlock", "D · Visual check", AssistantKind.POWER, "Press the physical power button to lock the phone, then unlock it and return here.")
-)
-
-private fun assistantSensorType(id: String): Int = when (id) {
-    "sensor.accelerometer" -> Sensor.TYPE_ACCELEROMETER
-    "sensor.gyroscope" -> Sensor.TYPE_GYROSCOPE
-    "sensor.compass" -> Sensor.TYPE_MAGNETIC_FIELD
-    "sensor.proximity" -> Sensor.TYPE_PROXIMITY
-    else -> Sensor.TYPE_LIGHT
-}
-
-@Composable
-fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (String) -> Unit) {
-    val scope = rememberCoroutineScope()
-    val settings by remember { SettingsRepository(context) }.settings.collectAsState(initial = AppSettings())
-    val feedbackView = LocalView.current
-    DisposableEffect(Unit) {
-        onDispose { AssistantKeyEvents.volumeCaptureEnabled = false }
-    }
-    val lifecycleOwner = LocalLifecycleOwner.current
-    var appInForeground by remember { mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }
-    DisposableEffect(lifecycleOwner) {
-        val appObserver = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_START) appInForeground = true
-            if (event == Lifecycle.Event.ON_STOP) appInForeground = false
-        }
-        lifecycleOwner.lifecycle.addObserver(appObserver)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(appObserver) }
-    }
-    var session by remember { mutableStateOf<InspectionSessionEntity?>(null) }
-    var resumable by remember { mutableStateOf<InspectionSessionEntity?>(null) }
-    var loading by remember { mutableStateOf(true) }
-    val availableDevices by db.deviceDao().observeAll().collectAsState(initial = emptyList())
-    var selectedDeviceId by remember { mutableStateOf<Long?>(null) }
-    var devicePickerExpanded by remember { mutableStateOf(false) }
-    var permissionDenied by remember { mutableStateOf(false) }
-    var permissionPermanent by remember { mutableStateOf(false) }
-    var permissionAsked by remember { mutableStateOf(false) }
-    var showPermissionSettingsDialog by remember { mutableStateOf(false) }
-    var hardwareReady by remember { mutableStateOf(false) }
-    var sensorDetected by remember { mutableStateOf(false) }
-    var sensorReading by remember { mutableStateOf("") }
-    var volumeUp by remember { mutableStateOf(false) }
-    var volumeDown by remember { mutableStateOf(false) }
-    var cameraResult by remember { mutableStateOf(false) }
-    var touchCells by remember { mutableStateOf(setOf<Int>()) }
-    var multiTouchDetected by remember { mutableStateOf(false) }
-    var showDisplayTest by remember { mutableStateOf(false) }
-    var showTouchTest by remember { mutableStateOf(false) }
-    var showMultiTouchTest by remember { mutableStateOf(false) }
-    var showPowerPrompt by remember { mutableStateOf(false) }
-    var leftForPowerCycle by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf("RIDER Test Assistant is ready. All checks run locally on this phone.") }
-    var retrySignal by remember { mutableIntStateOf(0) }
-    val currentSessionId = session?.id ?: -1L
-    val records by db.auditTestRecordDao().observeForInspection(currentSessionId).collectAsState(initial = emptyList())
-    val index = session?.assistantIndex ?: 0
-    val paused = session?.assistantPaused ?: false
-    val step = assistantPlan.getOrNull(index)
-    val cameraPermissionGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-    val micPermissionGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-    val bluetoothPermissionGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
-        ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
-
-    suspend fun advance(status: String, details: String, value: Double? = null, unit: String? = null) {
-        val active = session ?: return
-        val current = assistantPlan.getOrNull(active.assistantIndex) ?: return
-        db.withTransaction {
-            db.auditTestRecordDao().deleteForTest(active.id, current.id)
-            db.auditTestRecordDao().insert(
-                AuditTestRecordEntity(
-                    inspectionId = active.id,
-                    testId = current.id,
-                    testName = current.title,
-                    category = current.id.substringBefore(".").uppercase(),
+private fun buildAssistantPlan(context: Context) = listOf(
+    AssistantStep("device.info", context.getString(R.string.assistant_device_info_title), context.getString(R.string.assistant_group_a), AssistantKind.AUTO, context.getString(R.string.assistant_device_info_instruction)),
+    AssistantStep("battery.readings", context.getString(R.string.assistant_battery_readings_title), context.getString(R.string.assistant_group_a), AssistantKind.AUTO, context.getString(R.string.assistant_battery_readings_instruction)),
+    AssistantStep("storage.internal", context.getString(R.string.assistant_internal_storage_title), context.getString(R.string.assistant_group_a), AssistantKind.AUTO, context.getString(R.string.assistant_internal_storage_instruction)),
+    AssistantStep("memory.ram", context.getString(R.string.assistant_ram_title), context.getString(R.string.assistant_group_a), AssistantKind.AUTO, context.getString(R.string.assistant_ram_instruction)),
+    AssistantStep("sensors.presence", context.getString(R.string.assistant_sensor_presence_title), context.getString(R.string.assistant_group_a), AssistantKind.AUTO, context.getString(R.string.assistant_sensor_presence_instruction)),
+    AssistantStep("connectivity.wifi", context.getString(R.string.assistant_wifi_state_title), context.getString(R.string.assistant_group_a), AssistantKind.AUTO, context.getString(R.string.assistant_wifi_state_instruction)),
+    AssistantStep("connectivity.bluetooth", context.getString(R.string.assistant_bluetooth_state_title), context.getString(R.string.assistant_group_a), AssistantKind.BLUETOOTH, context.getString(R.string.assistant_bluetooth_state_instruction)),
+    AssistantStep("connectivity.network", context.getString(R.string.assistant_network_state_title), context.getString(R.string.assistant_group_a), AssistantKind.AUTO, context.getString(R.string.assistant_network_state_instruction)),
+    AssistantStep("flashlight", context.getString(R.string.assistant_flashlight_title), context.getString(R.string.assistant_group_b), AssistantKind.FLASH, context.getString(R.string.assistant_flashlight_instruction)),
+    AssistantStep("vibration", context.getString(R.string.assistant_vibration_title), context.getString(R.string.assistant_group_b), AssistantKind.CONFIRM, context.getString(R.string.assistant_vibration_instruction)),
+    AssistantStep("audio.speaker", context.getString(R.string.assistant_loudspeaker_title), context.getString(R.string.assistant_group_b), AssistantKind.CONFIRM, context.getString(R.string.assistant_loudspeaker_instruction)),
+    AssistantStep("audio.earpiece", context.getString(R.string.assistant_earpiece_title), context.getString(R.string.assistant_group_b), AssistantKind.CONFIRM, context.getString(R.string.assistant_earpiece_instruction)),
+    AssistantStep("microphone", context.getString(R.string.assistant_microphone_title), context.getString(R.string.assistant_group_b), AssistantKind.MICROPHONE, context.getString(R.string.assistant_microphone_instruction)),
+    AssistantStep("camera.rear", context.getString(R.string.assistant_rear_camera_title), context.getString(R.string.assistant_group_b), AssistantKind.CAMERA, context.getString(R.string.assistant_rear_camera_instruction)),
+    AssistantStep("camera.front", context.getString(R.string.assistant_front_camera_title), context.getString(R.string.assistant_group_b), AssistantKind.CAMERA, context.getString(R.string.assistant_front_camera_instruction)),
+    AssistantStep("touch.grid", context.getString(R.string.assistant_touch_grid_title), context.getString(R.string.assistant_group_c), AssistantKind.TOUCH, context.getString(R.string.assistant_touch_grid_instruction)),
+    AssistantStep("touch.multitouch", context.getString(R.string.assistant_multitouch_title), context.getString(R.string.assistant_group_c), AssistantKind.MULTITOUCH, context.getString(R.string.assistant_multitouch_instruction)),
+    AssistantStep("buttons.volume", context.getString(R.string.assistant_volume_buttons_title), context.getString(R.string.assistant_group_c), AssistantKind.VOLUME, context.getString(R.string.assistant_volume_buttons_instruction)),
+    AssistantStep("sensor.accelerometer", context.getString(R.string.assistant_accelerometer_title), context.getString(R.string.assistant_group_c), AssistantKind.SENSOR, context.getString(R.string.assistant_accelerometer_instruction)),
+    AssistantStep("sensor.gyroscope", context.getString(R.string.assistant_gyroscope_title), context.getString(R.string.assistant_group_c), AssistantKind.SENSOR, context.getString(R.string.assistant_gyroscope_instruction)),
+    AssistantStep("sensor.compass", context.getString(R.string.assistant_compass_title), context.getString(R.string.assistant_group_c), AssistantKind.SENSOR, context.getString(R.string.assistant_compass_instruction)),
+    AssistantStep("sensor.proximity", context.getString(R.string.assistant_proximity_title), context.getString(R.string.assistant_group_c), AssistantKind.SENSOR, context.getString(R.string.assistant_proximity_instruction)),
+    AssistantStep("sensor.light", context.getString(R.string.assistant_light_title), context.getString(R.string.assistant_group_c), AssistantKind.SENSOR, context.getString(R.string.assistant_light_instruction)),
+    AssistantStep("charger.connect", context.getString(R.string.assistant_charger_title), context.getString(R.string.assistant_group_c), AssistantKind.CHARGER, context.getString(R.string.assistant_charger_instruction)),
+    AssistantStep("display.colors", context.getString(R.string.assistant_screen_colours_title), context.getString(R.string.assistant_group_d), AssistantKind.DISPLAY, context.getString(R.string.assistant_screen_colours_instruction)),
+    AssistantStep("power.lock", context.getString(R.string.assistant_power_lock_title), context.getString(R.string.assistant_group_d), AssistantKind.POWER, context.getString(R.string.assistant_power_lock_instruction)),
                     status = status,
                     measuredValue = value,
                     unit = unit,
