@@ -108,13 +108,12 @@ fun DevicePassportWorkflowScreen(db: AuditDatabase, context: Context, navigate: 
                 reference = UUID.randomUUID().toString()
                 val passedCount = records.count { it.status in setOf("MEASURED", "GUIDED", "PASS") }
                 val failedCount = records.count { it.status in setOf("FAIL", "FAILED", "CRITICAL") }
-                qrPayload = buildString {
-                    append("SMARTPHONE AUDIT")
-                    append("\nDate: ").append(DateFormat.getDateInstance().format(Date(session.createdAt)))
-                    append("\nRef: ").append(reference.take(8))
-                    append("\nPassed: ").append(passedCount)
-                    append("\nFailed: ").append(failedCount)
-                }
+                qrPayload = ReportIntegrityEngine.qrPayload(
+                    reference,
+                    DateFormat.getDateInstance().format(Date(session.createdAt)),
+                    passedCount,
+                    failedCount
+                )
                 qrBitmap = makePassportQr(qrPayload)
                 preview = qrBitmap != null
                 message = context.getString(if (preview) R.string.passport_preview_title else R.string.passport_qr_generation_failed)
