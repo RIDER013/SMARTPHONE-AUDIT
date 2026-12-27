@@ -69,6 +69,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.room.withTransaction
 import com.rider.smartphoneaudit.core.data.*
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import java.io.File
@@ -123,6 +124,15 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
     val settings by remember { SettingsRepository(context) }.settings.collectAsState(initial = AppSettings())
     val hapticFeedback = LocalHapticFeedback.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    var appInForeground by remember { mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }
+    DisposableEffect(lifecycleOwner) {
+        val appObserver = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_START) appInForeground = true
+            if (event == Lifecycle.Event.ON_STOP) appInForeground = false
+        }
+        lifecycleOwner.lifecycle.addObserver(appObserver)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(appObserver) }
+    }
     var session by remember { mutableStateOf<InspectionSessionEntity?>(null) }
     var resumable by remember { mutableStateOf<InspectionSessionEntity?>(null) }
     var loading by remember { mutableStateOf(true) }
@@ -389,9 +399,9 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
         }
     }
 
-    LaunchedEffect(step?.id, hardwareReady, paused, retrySignal) {
+    LaunchedEffect(step?.id, hardwareReady, paused, retrySignal, appInForeground) {
         val current = step ?: return@LaunchedEffect
-        if (paused) return@LaunchedEffect
+        if (paused || !appInForeground) return@LaunchedEffect
         if (current.kind == AssistantKind.BLUETOOTH && bluetoothPermissionGranted && !hardwareReady) {
             hardwareReady = true
             return@LaunchedEffect
@@ -414,12 +424,18 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
                 if (flashId == null) advance("UNAVAILABLE", "No camera flash is exposed on this device.")
                 else if (!cameraPermissionGranted) cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
                 else {
-                    runCatching { cameraManager.setTorchMode(flashId, true) }.onSuccess {
-                        delay(1200)
-                        runCatching { cameraManager.setTorchMode(flashId, false) }
+                    val torchStarted = runCatching { cameraManager.setTorchMode(flashId, true) }
+                    if (torchStarted.isSuccess) {
+                        try {
+                            delay(1200)
+                        } finally {
+                            runCatching { cameraManager.setTorchMode(flashId, false) }
+                        }
                         hardwareReady = false
                         message = "Flash was triggered. Did the flashlight light up?"
-                    }.onFailure { advance("INCONCLUSIVE", "Android could not activate the flash: ${it.localizedMessage ?: "unknown error"}") }
+                    } else {
+                        advance("INCONCLUSIVE", "Android could not activate the flash: ${torchStarted.exceptionOrNull()?.localizedMessage ?: "unknown error"}")
+                    }
                 }
             }
             AssistantKind.MICROPHONE -> {
@@ -448,9 +464,11 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
                         hardwareReady = false
                         message = "A short recording was played back. Could you hear your voice clearly?"
                     } catch (error: Exception) {
+                        runCatching { recorder?.stop() }
                         runCatching { recorder?.release() }
                         runCatching { player?.release() }
                         file.delete()
+                        if (error is CancellationException) throw error
                         advance("INCONCLUSIVE", "Microphone recording/playback did not complete: ${error.localizedMessage ?: "unknown error"}")
                     }
                 }
@@ -487,9 +505,9 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
         }
     }
 
-    LaunchedEffect(step?.id, paused, retrySignal) {
+    LaunchedEffect(step?.id, paused, retrySignal, appInForeground) {
         val current = step ?: return@LaunchedEffect
-        if (paused) return@LaunchedEffect
+        if (paused || !appInForeground) return@LaunchedEffect
         if (current.kind == AssistantKind.SENSOR) {
             val manager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
             val sensor = manager.getDefaultSensor(assistantSensorType(current.id))
@@ -506,7 +524,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
         }
     }
 
-    DisposableEffect(step?.id, paused, retrySignal) {
+    DisposableEffect(step?.id, paused, retrySignal, appInForeground) {
         val current = step
         val manager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
         val sensor = if (current?.kind == AssistantKind.SENSOR) manager.getDefaultSensor(assistantSensorType(current.id)) else null
@@ -531,7 +549,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
             }
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
         }
-        if (!paused && sensor != null) manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+        if (!paused && appInForeground && sensor != null) manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
         onDispose { manager.unregisterListener(listener) }
     }
 
@@ -561,7 +579,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
 
     DisposableEffect(step?.id, paused) {
         var receiver: BroadcastReceiver? = null
-        if (step?.kind == AssistantKind.CHARGER && !paused) {
+        if (step?.kind == AssistantKind.CHARGER && !paused && appInForeground) {
             receiver = object : BroadcastReceiver() {
                 override fun onReceive(ctx: Context?, intent: Intent?) {
                     if (intent?.action == Intent.ACTION_POWER_CONNECTED) {
