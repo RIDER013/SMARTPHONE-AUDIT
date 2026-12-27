@@ -285,7 +285,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
         loading = false
     }
 
-    LaunchedEffect(session?.id, index, paused, step?.id, retrySignal) {
+    LaunchedEffect(session?.id, index, paused, step?.id, retrySignal, showPermissionSettingsDialog) {
         val active = session ?: return@LaunchedEffect
         val current = step ?: run {
             if (!active.isCompleted && active.assistantIndex >= assistantPlan.size) {
@@ -295,7 +295,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
             }
             return@LaunchedEffect
         }
-        if (paused || active.isCompleted) return@LaunchedEffect
+        if (paused || active.isCompleted || showPermissionSettingsDialog) return@LaunchedEffect
         val prior = records.firstOrNull { it.testId == current.id }
         if (prior != null && prior.status != "FAIL") {
             db.inspectionDao().update(active.copy(assistantIndex = active.assistantIndex + 1))
@@ -402,9 +402,9 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
         }
     }
 
-    LaunchedEffect(step?.id, hardwareReady, paused, retrySignal, appInForeground) {
+    LaunchedEffect(step?.id, hardwareReady, paused, retrySignal, appInForeground, showPermissionSettingsDialog) {
         val current = step ?: return@LaunchedEffect
-        if (paused || !appInForeground) return@LaunchedEffect
+        if (paused || !appInForeground || showPermissionSettingsDialog) return@LaunchedEffect
         if (current.kind == AssistantKind.BLUETOOTH && bluetoothPermissionGranted && !hardwareReady) {
             hardwareReady = true
             return@LaunchedEffect
@@ -508,7 +508,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
         }
     }
 
-    LaunchedEffect(step?.id, paused, retrySignal, appInForeground, showMultiTouchTest) {
+    LaunchedEffect(step?.id, paused, retrySignal, appInForeground, showMultiTouchTest, showPermissionSettingsDialog) {
         if (step?.kind == AssistantKind.MULTITOUCH && showMultiTouchTest && !paused && appInForeground) {
             delay(20000)
             if (!multiTouchDetected && session?.assistantIndex == index) {
@@ -537,7 +537,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
         }
     }
 
-    DisposableEffect(step?.id, paused, retrySignal, appInForeground) {
+    DisposableEffect(step?.id, paused, retrySignal, appInForeground, showPermissionSettingsDialog) {
         val current = step
         val manager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
         val sensor = if (current?.kind == AssistantKind.SENSOR) manager.getDefaultSensor(assistantSensorType(current.id)) else null
@@ -562,7 +562,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
             }
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
         }
-        if (!paused && appInForeground && sensor != null) manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+        if (!paused && appInForeground && !showPermissionSettingsDialog && sensor != null) manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
         onDispose { manager.unregisterListener(listener) }
     }
 
@@ -592,7 +592,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
 
     DisposableEffect(step?.id, paused) {
         var receiver: BroadcastReceiver? = null
-        if (step?.kind == AssistantKind.CHARGER && !paused && appInForeground) {
+        if (step?.kind == AssistantKind.CHARGER && !paused && appInForeground && !showPermissionSettingsDialog) {
             receiver = object : BroadcastReceiver() {
                 override fun onReceive(ctx: Context?, intent: Intent?) {
                     if (intent?.action == Intent.ACTION_POWER_CONNECTED) {
@@ -927,10 +927,12 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
         confirmButton = {
             TextButton(onClick = {
                 showPermissionSettingsDialog = false
+                permissionDenied = false
+                permissionPermanent = false
                 context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }) { Text("Open settings") }
         },
-        dismissButton = { TextButton(onClick = { showPermissionSettingsDialog = false }) { Text("Continue") } }
+        dismissButton = { TextButton(onClick = { showPermissionSettingsDialog = false; permissionDenied = false; permissionPermanent = false }) { Text("Continue") } }
     )
 
     if (showPowerPrompt) AlertDialog(
