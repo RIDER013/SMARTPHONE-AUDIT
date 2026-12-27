@@ -853,9 +853,11 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
                             AssistantKind.MICROPHONE -> micPermissionGranted
                             else -> cameraPermissionGranted
                         }
-                        if (!granted) TapHint(stringResource(R.string.tap_hint_action))
+                        if (!granted) {
+                            TapHint(stringResource(R.string.tap_hint_action))
                             Button(onClick = { requestPermissionForCurrent() }) {
-                            Text(if (current.kind == AssistantKind.MICROPHONE) stringResource(R.string.assistant_allow_mic) else stringResource(R.string.assistant_allow_camera))
+                                Text(if (current.kind == AssistantKind.MICROPHONE) stringResource(R.string.assistant_allow_mic) else stringResource(R.string.assistant_allow_camera))
+                            }
                         } else if (current.kind == AssistantKind.FLASH || current.kind == AssistantKind.CAMERA || current.kind == AssistantKind.MICROPHONE) {
                             TapHint(stringResource(R.string.tap_hint_action))
                             Button(onClick = {
