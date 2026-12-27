@@ -807,10 +807,23 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
                 Text("Progress ${index + 1}/${assistantPlan.size}", style = MaterialTheme.typography.labelLarge)
                 Text(current.group, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             }
+            Card(
+                Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+                    Box(Modifier.size(34.dp).background(MaterialTheme.colorScheme.onSurface, RoundedCornerShape(2.dp)), contentAlignment = Alignment.Center) {
+                        Text("R", color = MaterialTheme.colorScheme.background, style = MaterialTheme.typography.titleMedium)
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("RIDER Test Assistant", style = MaterialTheme.typography.labelLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                        Text(current.instruction, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(current.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-                    Text(current.instruction, style = MaterialTheme.typography.bodyMedium)
                     if (current.kind == AssistantKind.AUTO) {
                         Text("Reading device information…", style = MaterialTheme.typography.bodySmall)
                     } else if (current.kind == AssistantKind.BLUETOOTH) {
