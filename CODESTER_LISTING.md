@@ -1,8 +1,8 @@
-# Codester Store Listing — Fkt Phone AuditoR
+# Codester Store Listing — Phone AuditorR
 
 ## Product title
 
-Fkt Phone AuditoR — Native Android Diagnostics & Repair Shop Source Code
+Phone AuditorR — Native Android Diagnostics & Repair Shop Source Code
 
 ## Short description
 
@@ -10,7 +10,7 @@ A native Kotlin Android app for guided smartphone diagnostics, inspection report
 
 ## Full description
 
-Fkt Phone AuditoR is a customizable native Android source-code project built with Kotlin, Jetpack Compose, and Material 3. It helps users perform guided device checks, save inspection history, create a shareable Device Passport PDF, compare recorded inspection sessions, and manage local repair-shop records.
+Phone AuditorR is a customizable native Android source-code project built with Kotlin, Jetpack Compose, and Material 3. It helps users perform guided device checks, save inspection history, create a shareable Device Passport PDF, compare recorded inspection sessions, and manage local repair-shop records.
 
 The app is designed for offline-first use. Its explanations are deterministic and based on recorded diagnostic evidence; core workflows do not require a cloud account, paid API key, or generative AI service.
 

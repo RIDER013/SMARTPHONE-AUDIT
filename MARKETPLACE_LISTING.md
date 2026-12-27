@@ -1,13 +1,13 @@
-# Fkt Phone AuditoR — Marketplace Listing
+# Phone AuditorR — Marketplace Listing
 
 ## Product title
-Fkt Phone AuditoR — Native Android Smartphone Diagnostics & Repair Shop Source Code
+Phone AuditorR — Native Android Smartphone Diagnostics & Repair Shop Source Code
 
 ## Short description
 A Kotlin and Jetpack Compose Android source-code project for guided smartphone hardware checks, inspection history, PDF device reports, and offline repair-shop workflows.
 
 ## Product description
-Fkt Phone AuditoR helps users run guided checks for supported phone components, save inspection sessions, compare recorded results, generate Device Passport PDF reports, and manage local repair-shop records. It is a native Android project built with Kotlin, Jetpack Compose, Material 3, Room, and DataStore.
+Phone AuditorR helps users run guided checks for supported phone components, save inspection sessions, compare recorded results, generate Device Passport PDF reports, and manage local repair-shop records. It is a native Android project built with Kotlin, Jetpack Compose, Material 3, Room, and DataStore.
 
 Core workflows are offline-first. The project does not require a cloud account, paid API, or AI API key. Diagnostic results clearly distinguish passed, failed, skipped, unavailable, and inconclusive checks. Hardware availability varies by device and Android version; the app does not claim manufacturer certification.
 

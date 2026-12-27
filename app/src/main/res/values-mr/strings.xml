@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Fkt Phone AuditoR</string>
+    <string name="app_name">Phone AuditorR</string>
     <string name="nav_home">होम</string>
     <string name="nav_engines">इंजन</string>
     <string name="nav_inspect">तपासणी</string>

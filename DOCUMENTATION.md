@@ -1,8 +1,8 @@
-# Fkt Phone AuditoR — Developer Documentation
+# Phone AuditorR — Developer Documentation
 
 ## 1. Product overview
 
-Fkt Phone AuditoR is a Kotlin native Android application built with Jetpack Compose and Material 3. It combines guided device checks, local inspection records, PDF reports, inspection comparison, and repair-shop workflows.
+Phone AuditorR is a Kotlin native Android application built with Jetpack Compose and Material 3. It combines guided device checks, local inspection records, PDF reports, inspection comparison, and repair-shop workflows.
 
 The app is offline-first. Explanations are deterministic and rules-based; they are not generative AI and do not require an AI API key.
 
@@ -96,13 +96,15 @@ Windows users can replace `./gradlew` with `gradlew.bat`.
 
 ### Release signing
 
-The repository does not include a signing key. Copy `keystore.properties.example` to `keystore.properties` and enter the path to your own keystore, store password, key alias, and key password. The app Gradle file reads those values and applies the release signing configuration when the file exists.
+The repository does not include a private signing key. For a marketplace/distribution build, copy `keystore.properties.example` to `keystore.properties` and enter your own keystore path, store password, key alias, and key password. The app Gradle file applies this release signing configuration when the file exists.
 
-Keep `keystore.properties`, `.jks`, and `.keystore` files private. They are excluded by `.gitignore`. Do not commit real credentials. Without a signing file, the release task produces an unsigned APK suitable for build verification, not direct distribution as a signed release.
+If `keystore.properties` is absent (as in public CI), the release build automatically falls back to Gradle's debug signing key so the generated release APK is signed and can be installed for evaluation. A debug-signed APK is suitable for testing, not as a permanent update/signing identity for a published product. Buyers should configure their own private signing key before distributing their customized app.
+
+Keep `keystore.properties`, `.jks`, and `.keystore` files private. They are excluded by `.gitignore`. Do not commit real credentials.
 
 ## 9. Continuous integration
 
-GitHub Actions uses the checked-in Gradle Wrapper to run unit tests, assemble the debug APK, and assemble the minified release APK. The workflow uploads APK artifacts. CI does not prove camera, microphone, sensor, torch, or other physical-device behaviour; verify those workflows on representative Android devices before distribution.
+GitHub Actions uses the checked-in Gradle Wrapper to run unit tests and assemble exactly two APKs: Debug and minified Release. The Release APK is signed (private release key when configured, otherwise the debug signing fallback). CI verifies the APK signature and checks the package ID, min SDK 24, and target SDK 36 before uploading both APK artifacts. CI does not prove camera, microphone, sensor, torch, or other physical-device behaviour; verify those workflows on representative Android devices before distribution.
 
 ## 10. Marketplace packaging checklist
 
@@ -118,7 +120,7 @@ GitHub Actions uses the checked-in Gradle Wrapper to run unit tests, assemble th
 
 - **Gradle cannot start:** confirm JDK 17 is selected and the wrapper scripts are executable on macOS/Linux.
 - **SDK not found:** install Android SDK Platform 36 and accept the required SDK licenses in Android Studio.
-- **Release build is unsigned:** configure a valid root-level `keystore.properties` file and keystore.
+- **Release signing identity:** CI uses debug signing when no private key is configured. Configure a valid root-level `keystore.properties` file and your own keystore for a permanent distribution signing identity.
 - **A hardware test is unavailable:** the device may not expose that component or API; this is an expected supported result, not necessarily an app defect.
 - **A translated label is missing:** verify the key exists in all three locale files and that placeholders match.
 

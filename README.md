@@ -1,8 +1,8 @@
-# Fkt Phone AuditoR
+# Phone AuditorR
 
 **Know Your Phone. Trust Every Test.**
 
-Fkt Phone AuditoR is a native Android application for guided smartphone checks, evidence-based inspection records, device history, PDF reporting, and repair-shop workflows.
+Phone AuditorR is a native Android application for guided smartphone checks, evidence-based inspection records, device history, PDF reporting, and repair-shop workflows.
 
 ## Key features
 
