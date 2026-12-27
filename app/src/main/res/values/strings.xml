@@ -423,6 +423,9 @@
     <string name="pdf_report_no_measurement">No measurement recorded</string>
     <string name="pdf_report_no_notes">No notes included</string>
     <string name="pdf_report_qr">Scan for the offline report reference</string>
+    <string name="pdf_report_passed">Passed</string>
+    <string name="pdf_report_failed">Failed</string>
+    <string name="pdf_report_skipped">Skipped</string>
     <string name="pdf_report_unavailable">Unavailable</string>
     <string name="pdf_report_not_tested">Not tested</string>
     <string name="pdf_report_measured">Measured</string>
