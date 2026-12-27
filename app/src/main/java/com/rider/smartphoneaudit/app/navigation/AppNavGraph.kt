@@ -343,13 +343,9 @@ private fun ShortcutTestScreen(testId: String) {
                 Text("Full-screen black, white, red, green and blue display check.")
                 Button(onClick = { openDialog = true }) { Text("Start display test") }
             }
-            "touch" -> {
-                Text("Touch each cell in the 5 × 6 grid.")
-                Button(onClick = { openDialog = true }) { Text("Start Touch Grid") }
-            }
+            "touch" -> AdvancedTouchDiagnostics()
             else -> Text("Select a test from the Audit home screen.")
         }
     }
     if (openDialog && testId == "display") DisplayUniformityDialog { openDialog = false }
-    if (openDialog && testId == "touch") TouchGridDialog { openDialog = false }
 }
