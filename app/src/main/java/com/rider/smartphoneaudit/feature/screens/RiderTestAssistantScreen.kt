@@ -59,6 +59,7 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.WindowManager
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -758,8 +759,9 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
     val inconclusive = records.count { it.status == "INCONCLUSIVE" }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("RIDER Test Assistant", style = MaterialTheme.typography.headlineSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-        Text("Offline rule-based diagnostics · No voice · No cloud AI", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.assistant_title), style = MaterialTheme.typography.headlineSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+        Text(stringResource(R.string.assistant_subtitle), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.assistant_disclaimer), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (loading) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
         } else if (session == null) {
@@ -767,18 +769,18 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
             if (available != null) {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Unfinished audit found", style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.assistant_unfinished), style = MaterialTheme.typography.titleMedium)
                         Text("${available.title} · Step ${available.assistantIndex + 1} of ${assistantPlan.size}")
-                        Button(onClick = { startSession(available) }, modifier = Modifier.fillMaxWidth()) { Text("Resume unfinished session") }
+                        Button(onClick = { startSession(available) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.assistant_resume)) }
                     }
                 }
             }
             OutlinedButton(onClick = { devicePickerExpanded = true }, modifier = Modifier.fillMaxWidth()) {
                 val selected = availableDevices.firstOrNull { it.id == selectedDeviceId }
-                Text(selected?.let { "Selected device: ${it.label.ifBlank { it.manufacturer + " " + it.model }}" } ?: "This phone (automatic)")
+                Text(selected?.let { "Selected device: ${it.label.ifBlank { it.manufacturer + " " + it.model }}" } ?: stringResource(R.string.assistant_this_phone))
             }
             DropdownMenu(expanded = devicePickerExpanded, onDismissRequest = { devicePickerExpanded = false }) {
-                DropdownMenuItem(text = { Text("This phone (automatic)") }, onClick = { selectedDeviceId = null; devicePickerExpanded = false })
+                DropdownMenuItem(text = { Text(stringResource(R.string.assistant_this_phone)) }, onClick = { selectedDeviceId = null; devicePickerExpanded = false })
                 availableDevices.forEach { device ->
                     DropdownMenuItem(
                         text = { Text(device.label.ifBlank { device.manufacturer + " " + device.model }) },
@@ -786,12 +788,12 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
                     )
                 }
             }
-            Button(onClick = { startSession() }, modifier = Modifier.fillMaxWidth()) { Text("Start Full Audit") }
+            Button(onClick = { startSession() }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.assistant_start_full)) }
             Text(message, style = MaterialTheme.typography.bodySmall)
         } else if (session?.isCompleted == true || index >= assistantPlan.size) {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Audit complete", style = MaterialTheme.typography.titleLarge)
+                    Text(stringResource(R.string.assistant_complete), style = MaterialTheme.typography.titleLarge)
                     Text(session?.title.orEmpty())
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("Passed: $passed")
@@ -801,9 +803,9 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
                     Text("Unavailable: $unavailable · Inconclusive: $inconclusive", style = MaterialTheme.typography.bodySmall)
                 }
             }
-            Button(onClick = { retryFailed() }, enabled = failed > 0, modifier = Modifier.fillMaxWidth()) { Text("Retry failed") }
-            Button(onClick = { scope.launch { val active = session ?: return@launch; createAssistantPdf(context, db, active, db.auditTestRecordDao().getForInspection(active.id)) } }, modifier = Modifier.fillMaxWidth()) { Text("Create PDF report") }
-            OutlinedButton(onClick = { navigate("dashboard") }, modifier = Modifier.fillMaxWidth()) { Text("Back to Audit") }
+            Button(onClick = { retryFailed() }, enabled = failed > 0, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.assistant_retry_failed)) }
+            Button(onClick = { scope.launch { val active = session ?: return@launch; createAssistantPdf(context, db, active, db.auditTestRecordDao().getForInspection(active.id)) } }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.assistant_create_pdf)) }
+            OutlinedButton(onClick = { navigate("dashboard") }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.assistant_back_audit)) }
         } else {
             val current = step ?: assistantPlan.last()
             LinearProgressIndicator(progress = { (index + if (records.any { it.testId == current.id }) 1f else 0f) / assistantPlan.size.toFloat() }, modifier = Modifier.fillMaxWidth())
@@ -820,21 +822,24 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
                         Text("R", color = MaterialTheme.colorScheme.background, style = MaterialTheme.typography.titleMedium)
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("RIDER Test Assistant", style = MaterialTheme.typography.labelLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                        Text(stringResource(R.string.assistant_title), style = MaterialTheme.typography.labelLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                         Text(current.instruction, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(current.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(current.title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                        DiagnosticInfo(stringResource(R.string.assistant_info_body))
+                    }
                     if (current.kind == AssistantKind.AUTO) {
-                        Text("Reading device information…", style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.assistant_reading), style = MaterialTheme.typography.bodySmall)
                     } else if (current.kind == AssistantKind.BLUETOOTH) {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !bluetoothPermissionGranted) {
-                            Button(onClick = { requestPermissionForCurrent() }) { Text("Allow Bluetooth status") }
+                            Button(onClick = { requestPermissionForCurrent() }) { Text(stringResource(R.string.assistant_allow_bluetooth)) }
                         } else if (!hardwareReady) {
-                            Button(onClick = { hardwareReady = true }) { Text("Check Bluetooth state") }
+                            Button(onClick = { hardwareReady = true }) { Text(stringResource(R.string.assistant_check_bluetooth)) }
                         }
                     } else if (current.kind == AssistantKind.FLASH || current.kind == AssistantKind.CAMERA || current.kind == AssistantKind.MICROPHONE) {
                         val granted = when (current.kind) {
@@ -842,30 +847,30 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
                             else -> cameraPermissionGranted
                         }
                         if (!granted) Button(onClick = { requestPermissionForCurrent() }) {
-                            Text(if (current.kind == AssistantKind.MICROPHONE) "Allow microphone for this test" else "Allow camera for this test")
+                            Text(if (current.kind == AssistantKind.MICROPHONE) stringResource(R.string.assistant_allow_mic) else stringResource(R.string.assistant_allow_camera))
                         } else if (current.kind == AssistantKind.FLASH || current.kind == AssistantKind.CAMERA || current.kind == AssistantKind.MICROPHONE) {
                             Button(onClick = {
                                 if (current.kind == AssistantKind.FLASH || current.kind == AssistantKind.CAMERA || current.kind == AssistantKind.MICROPHONE) hardwareReady = true
-                            }) { Text("Run test") }
+                            }) { Text(stringResource(R.string.assistant_run_test)) }
                         }
                     } else if (current.kind == AssistantKind.CONFIRM) {
-                        Button(onClick = { triggerConfirmTest() }, modifier = Modifier.fillMaxWidth()) { Text("Run test") }
+                        Button(onClick = { triggerConfirmTest() }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.assistant_run_test)) }
                     } else if (current.kind == AssistantKind.TOUCH) {
-                        Button(onClick = { showTouchTest = true; touchCells = emptySet() }, modifier = Modifier.fillMaxWidth()) { Text("Open full-screen touch grid") }
+                        Button(onClick = { showTouchTest = true; touchCells = emptySet() }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.assistant_touch_grid)) }
                     } else if (current.kind == AssistantKind.MULTITOUCH) {
-                        Button(onClick = { showMultiTouchTest = true; multiTouchDetected = false }, modifier = Modifier.fillMaxWidth()) { Text("Start multi-touch detection") }
+                        Button(onClick = { showMultiTouchTest = true; multiTouchDetected = false }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.assistant_multitouch)) }
                     } else if (current.kind == AssistantKind.VOLUME) {
                         Text("Volume Up: ${if (volumeUp) "Detected" else "Waiting"} · Volume Down: ${if (volumeDown) "Detected" else "Waiting"}")
-                        Text("Both keys must be detected to pass.")
+                        Text(stringResource(R.string.assistant_both_keys))
                     } else if (current.kind == AssistantKind.SENSOR) {
-                        Text(sensorReading.ifBlank { "Waiting for live sensor data…" }, style = MaterialTheme.typography.bodySmall)
-                        Text("Move the phone slowly until a value change is detected.", style = MaterialTheme.typography.bodySmall)
+                        Text(sensorReading.ifBlank { stringResource(R.string.assistant_sensor_wait) }, style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.assistant_sensor_move), style = MaterialTheme.typography.bodySmall)
                     } else if (current.kind == AssistantKind.CHARGER) {
-                        Text("Connect the charging cable now. The app is waiting for Android's power-connected event.")
+                        Text(stringResource(R.string.assistant_charger_wait))
                     } else if (current.kind == AssistantKind.DISPLAY) {
-                        Button(onClick = { showDisplayTest = true }, modifier = Modifier.fillMaxWidth()) { Text("Start screen colour test") }
+                        Button(onClick = { showDisplayTest = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.assistant_display_test)) }
                     } else if (current.kind == AssistantKind.POWER) {
-                        Button(onClick = { leftForPowerCycle = false; showPowerPrompt = false; message = "Now lock the phone with the power button, unlock it, and return to this screen." }, modifier = Modifier.fillMaxWidth()) { Text("Begin lock / unlock check") }
+                        Button(onClick = { leftForPowerCycle = false; showPowerPrompt = false; message = "Now lock the phone with the power button, unlock it, and return to this screen." }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.assistant_power_check)) }
                     }
                     if (current.kind == AssistantKind.CONFIRM || current.kind == AssistantKind.FLASH || current.kind == AssistantKind.CAMERA || current.kind == AssistantKind.MICROPHONE) {
                         if (message.contains("Did") || message.contains("hear") || message.contains("feel") || message.contains("activated") || message.contains("clear")) {
@@ -877,17 +882,17 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
                         }
                     }
                     if (permissionDenied && permissionPermanent) {
-                        OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) { Text("Open settings") }
+                        OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) { Text(stringResource(R.string.assistant_open_settings)) }
                     }
                     Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { scope.launch { val active = session ?: return@launch; db.inspectionDao().update(active.copy(assistantPaused = !paused)); session = active.copy(assistantPaused = !paused) } }, modifier = Modifier.weight(1f)) { Text(if (paused) "Resume" else "Pause") }
-                OutlinedButton(onClick = { scope.launch { advance("SKIPPED", "User skipped this test.") } }, modifier = Modifier.weight(1f)) { Text("Skip") }
-                OutlinedButton(onClick = { scope.launch { val active = session ?: return@launch; db.auditTestRecordDao().deleteForTest(active.id, current.id); message = "Current test reset. Start it again."; hardwareReady = false; retrySignal++ } }, modifier = Modifier.weight(1f)) { Text("Retry") }
+                OutlinedButton(onClick = { scope.launch { advance("SKIPPED", "User skipped this test.") } }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.assistant_skip)) }
+                OutlinedButton(onClick = { scope.launch { val active = session ?: return@launch; db.auditTestRecordDao().deleteForTest(active.id, current.id); message = "Current test reset. Start it again."; hardwareReady = false; retrySignal++ } }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.assistant_retry)) }
             }
-            OutlinedButton(onClick = { scope.launch { val active = session ?: return@launch; val pausedSession = active.copy(assistantPaused = true); db.inspectionDao().update(pausedSession); session = pausedSession; navigate("dashboard") } }, modifier = Modifier.fillMaxWidth()) { Text("Stop and save progress") }
+            OutlinedButton(onClick = { scope.launch { val active = session ?: return@launch; val pausedSession = active.copy(assistantPaused = true); db.inspectionDao().update(pausedSession); session = pausedSession; navigate("dashboard") } }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.assistant_stop_save)) }
         }
     }
 
@@ -896,7 +901,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
         Column(Modifier.fillMaxSize().background(Color.Black).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Touch Grid · ${touchCells.size}/30", color = Color.White)
-                TextButton(onClick = { showTouchTest = false }) { Text("Exit", color = Color.White) }
+                TextButton(onClick = { showTouchTest = false }) { Text(stringResource(R.string.assistant_exit), color = Color.White) }
             }
             Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFF222222)).pointerInput(Unit) {
                 awaitEachGesture {
@@ -923,8 +928,8 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Marked ${touchCells.size}/30", color = Color.White)
-                TextButton(onClick = { touchCells = emptySet() }) { Text("Reset", color = Color.White) }
-                Button(enabled = touchCells.size == 30, onClick = { showTouchTest = false; scope.launch { advance("PASS", "All 30 touch-grid cells were touched.") } }) { Text("Complete") }
+                TextButton(onClick = { touchCells = emptySet() }) { Text(stringResource(R.string.assistant_reset), color = Color.White) }
+                Button(enabled = touchCells.size == 30, onClick = { showTouchTest = false; scope.launch { advance("PASS", "All 30 touch-grid cells were touched.") } }) { Text(stringResource(R.string.assistant_complete_button)) }
             }
         }
     }
@@ -945,8 +950,8 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
             }
         }, contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(if (multiTouchDetected) "Multi-touch detected" else "Place two fingers together", color = Color.White)
-                TextButton(onClick = { showMultiTouchTest = false }) { Text("Exit", color = Color.White) }
+                Text(if (multiTouchDetected) stringResource(R.string.assistant_multitouch_detected) else stringResource(R.string.assistant_place_fingers), color = Color.White)
+                TextButton(onClick = { showMultiTouchTest = false }) { Text(stringResource(R.string.assistant_exit), color = Color.White) }
             }
         }
     }
@@ -962,7 +967,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
         }) {
             if (!askDefect) Text("${labels[colourIndex]} · Tap to change", Modifier.align(Alignment.TopCenter).padding(20.dp), color = if (colourIndex == 1) Color.Black else Color.White)
             else Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color.Black.copy(alpha = 0.85f)).padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Any dead pixel, line or spot?", color = Color.White)
+                Text(stringResource(R.string.assistant_any_defect), color = Color.White)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(onClick = { showDisplayTest = false; scope.launch { advance("FAIL", "User reported a visible dead pixel, line or spot.") } }) { Text("Yes") }
                     OutlinedButton(onClick = { showDisplayTest = false; scope.launch { advance("PASS", "User reported no visible dead pixel, line or spot.") } }) { Text("No") }
@@ -973,23 +978,23 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
 
     if (showPermissionSettingsDialog) AlertDialog(
         onDismissRequest = { showPermissionSettingsDialog = false },
-        title = { Text("Permission blocked") },
-        text = { Text("This permission appears to be permanently denied. You can open Android app settings to allow it, or continue without this test.") },
+        title = { Text(stringResource(R.string.assistant_permission_blocked)) },
+        text = { Text(stringResource(R.string.assistant_permission_body)) },
         confirmButton = {
             TextButton(onClick = {
                 showPermissionSettingsDialog = false
                 permissionDenied = false
                 permissionPermanent = false
                 context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }) { Text("Open settings") }
+            }) { Text(stringResource(R.string.assistant_open_settings)) }
         },
-        dismissButton = { TextButton(onClick = { showPermissionSettingsDialog = false; permissionDenied = false; permissionPermanent = false }) { Text("Continue") } }
+        dismissButton = { TextButton(onClick = { showPermissionSettingsDialog = false; permissionDenied = false; permissionPermanent = false }) { Text(stringResource(R.string.assistant_continue)) } }
     )
 
     if (showPowerPrompt) AlertDialog(
         onDismissRequest = { showPowerPrompt = false },
-        title = { Text("Power button check") },
-        text = { Text("Did the phone lock and unlock successfully using the physical power button?") },
+        title = { Text(stringResource(R.string.assistant_power_title)) },
+        text = { Text(stringResource(R.string.assistant_power_body)) },
         confirmButton = { TextButton(onClick = { showPowerPrompt = false; scope.launch { advance("PASS", "User confirmed successful lock and unlock using the power button.") } }) { Text("Yes · Pass") } },
         dismissButton = { TextButton(onClick = { showPowerPrompt = false; scope.launch { advance("FAIL", "User reported that lock/unlock did not work as expected.") } }) { Text("No · Fail") } }
     )
