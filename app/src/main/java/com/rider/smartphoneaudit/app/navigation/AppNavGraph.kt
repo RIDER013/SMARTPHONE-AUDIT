@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.navigation.compose.NavHost
@@ -44,7 +45,7 @@ import com.rider.smartphoneaudit.core.data.SettingsRepository
 import com.rider.smartphoneaudit.feature.screens.*
 import kotlinx.coroutines.launch
 
-private data class AuditShortcut(val title: String, val detail: String, val icon: ImageVector)
+private data class AuditShortcut(val title: String, val detail: String, val icon: ImageVector, val testId: String)
 
 private fun localized(language: String, en: String, hi: String, mr: String): String = when (language) { "HINDI" -> hi; "MARATHI" -> mr; else -> en }
 
@@ -139,7 +140,22 @@ fun AppNavGraph(screens: Map<String, ModuleScreen>, settingsRepository: Settings
     ) { padding ->
         NavHost(navController, startDestination = AppDestination.startRoute, modifier = Modifier.padding(padding)) {
             composable(AppDestination.DASHBOARD.route) {
-                AuditHomeScreen(database, settings.language) { requested -> navController.navigate(AppDestination.resolve(requested)) { launchSingleTop = true } }
+                AuditHomeScreen(database, settings.language) { requested ->
+                    val route = when {
+                        requested == "rider_test_assistant" -> requested
+                        requested.startsWith("test_shortcut/") -> requested
+                        else -> AppDestination.resolve(requested)
+                    }
+                    navController.navigate(route) { launchSingleTop = true }
+                }
+            }
+            composable("rider_test_assistant") {
+                RiderTestAssistantScreen(database, LocalContext.current) { requested ->
+                    navController.navigate(AppDestination.resolve(requested)) { launchSingleTop = true }
+                }
+            }
+            composable("test_shortcut/{testId}") { entry ->
+                ShortcutTestScreen(entry.arguments?.getString("testId").orEmpty())
             }
             composable(AppDestination.HARDWARE_INSPECTION.route) {
                 TestsHubScreen(settings.language) {
@@ -164,16 +180,17 @@ private fun AuditHomeScreen(database: AuditDatabase, language: String, navigate:
     val records by database.auditTestRecordDao().observeAll().collectAsState(initial = emptyList())
     var query by remember { mutableStateOf("") }
     val shortcuts = listOf(
-        AuditShortcut(localized(language, "Display", "डिस्प्ले", "डिस्प्ले"), localized(language, "Dead pixel & colour check", "डेड पिक्सेल और रंग जांच", "डेड पिक्सेल आणि रंग तपासणी"), Icons.Default.DisplaySettings),
-        AuditShortcut(localized(language, "Touch Grid (30)", "टच ग्रिड (30)", "टच ग्रिड (30)"), localized(language, "5 × 6 full-screen touch test", "5 × 6 फुल-स्क्रीन टच टेस्ट", "5 × 6 फुल-स्क्रीन टच टेस्ट"), Icons.Default.TouchApp),
-        AuditShortcut(localized(language, "Camera", "कैमरा", "कॅमेरा"), localized(language, "Front, rear and flash check", "फ्रंट, रियर और फ्लैश जांच", "फ्रंट, रिअर आणि फ्लॅश तपासणी"), Icons.Default.CameraAlt),
-        AuditShortcut(localized(language, "Audio & Mic", "ऑडियो और माइक", "ऑडिओ आणि माइक"), localized(language, "Speaker, earpiece and microphone", "स्पीकर, ईयरपीस और माइक्रोफोन", "स्पीकर, इअरपीस आणि मायक्रोफोन"), Icons.Default.GraphicEq),
-        AuditShortcut(localized(language, "Sensors & Battery", "सेंसर और बैटरी", "सेन्सर आणि बॅटरी"), localized(language, "Battery readings and sensor inventory", "बैटरी रीडिंग और सेंसर सूची", "बॅटरी रीडिंग आणि सेन्सर यादी"), Icons.Default.BatteryChargingFull),
-        AuditShortcut(localized(language, "Connectivity", "कनेक्टिविटी", "कनेक्टिव्हिटी"), localized(language, "Wi-Fi, Bluetooth, GPS and network", "वाई-फाई, ब्लूटूथ, जीपीएस और नेटवर्क", "वाय-फाय, ब्लूटूथ, जीपीएस आणि नेटवर्क"), Icons.Default.Wifi)
+        AuditShortcut(localized(language, "Display", "डिस्प्ले", "डिस्प्ले"), localized(language, "Dead pixel & colour check", "डेड पिक्सेल और रंग जांच", "डेड पिक्सेल आणि रंग तपासणी"), Icons.Default.DisplaySettings, "display"),
+        AuditShortcut(localized(language, "Touch Grid (30)", "टच ग्रिड (30)", "टच ग्रिड (30)"), localized(language, "5 × 6 full-screen touch test", "5 × 6 फुल-स्क्रीन टच टेस्ट", "5 × 6 फुल-स्क्रीन टच टेस्ट"), Icons.Default.TouchApp, "touch"),
+        AuditShortcut(localized(language, "Camera", "कैमरा", "कॅमेरा"), localized(language, "Front, rear and flash check", "फ्रंट, रियर और फ्लैश जांच", "फ्रंट, रिअर आणि फ्लॅश तपासणी"), Icons.Default.CameraAlt, "camera"),
+        AuditShortcut(localized(language, "Audio & Mic", "ऑडियो और माइक", "ऑडिओ आणि माइक"), localized(language, "Speaker, earpiece and microphone", "स्पीकर, ईयरपीस और माइक्रोफोन", "स्पीकर, इअरपीस आणि मायक्रोफोन"), Icons.Default.GraphicEq, "audio"),
+        AuditShortcut(localized(language, "Sensors & Battery", "सेंसर और बैटरी", "सेन्सर आणि बॅटरी"), localized(language, "Battery readings and sensor inventory", "बैटरी रीडिंग और सेंसर सूची", "बॅटरी रीडिंग आणि सेन्सर यादी"), Icons.Default.BatteryChargingFull, "sensors"),
+        AuditShortcut(localized(language, "Connectivity", "कनेक्टिविटी", "कनेक्टिव्हिटी"), localized(language, "Wi-Fi, Bluetooth, GPS and network", "वाई-फाय, ब्लूटूथ, GPS आणि नेटवर्क", "वाय-फाय, ब्लूटूथ, GPS आणि नेटवर्क"), Icons.Default.Wifi, "connectivity")
     )
     val filtered = shortcuts.filter { (it.title + it.detail).contains(query, ignoreCase = true) }
-    val measured = records.count { it.status == "MEASURED" }
-    val review = records.count { it.status == "INCONCLUSIVE" || it.status == "NOT_TESTED" }
+    val passed = records.count { it.status == "PASS" || it.status == "MEASURED" }
+    val failed = records.count { it.status == "FAIL" }
+    val skipped = records.count { it.status == "SKIPPED" }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
         Spacer(Modifier.height(5.dp))
         Text(localized(language, "Audit", "ऑडिट", "ऑडिट"), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold)
@@ -198,13 +215,13 @@ private fun AuditHomeScreen(database: AuditDatabase, language: String, navigate:
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(Build.MANUFACTURER + " " + Build.MODEL, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(sessions.size.toString() + " saved inspections · " + measured + " measured results · " + review + " needing review", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(sessions.size.toString() + " saved inspections · " + passed + " passed · " + failed + " failed · " + skipped + " skipped", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text("›", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         filtered.forEachIndexed { index, item ->
-            Row(Modifier.fillMaxWidth().clickable { navigate(AppDestination.HARDWARE_INSPECTION.route) }.padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clickable { navigate("test_shortcut/${item.testId}") }.padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(36.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(2.dp)), contentAlignment = Alignment.Center) {
                     Icon(item.icon, null, Modifier.size(17.dp), tint = MaterialTheme.colorScheme.onSurface)
                 }
@@ -220,7 +237,7 @@ private fun AuditHomeScreen(database: AuditDatabase, language: String, navigate:
             if (index < filtered.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(start = 50.dp))
         }
         Spacer(Modifier.height(14.dp))
-        Button(onClick = { navigate(AppDestination.HARDWARE_INSPECTION.route) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(2.dp)) { Text(localized(language, "Run Full Audit", "पूरा ऑडिट चलाएं", "संपूर्ण ऑडिट सुरू करा")) }
+        Button(onClick = { navigate("rider_test_assistant") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(2.dp)) { Text(localized(language, "Run Full Audit", "पूरा ऑडिट चलाएं", "संपूर्ण ऑडिट सुरू करा")) }
         Spacer(Modifier.height(12.dp))
         Text(localized(language, "MORE TOOLS", "अन्य टूल", "अधिक टूल्स"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -293,4 +310,43 @@ private fun TouchGridDialog(onClose: () -> Unit) {
             }
         }
     }
+}
+
+@Composable
+private fun ShortcutTestScreen(testId: String) {
+    val context = LocalContext.current
+    var openDialog by remember { mutableStateOf(true) }
+    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(
+            when (testId) {
+                "display" -> "Display colour test"
+                "touch" -> "Touch Grid (30)"
+                "camera" -> "Camera diagnostics"
+                "audio" -> "Audio and microphone diagnostics"
+                "sensors" -> "Sensors and battery diagnostics"
+                else -> "Connectivity diagnostics"
+            },
+            style = MaterialTheme.typography.headlineSmall
+        )
+        when (testId) {
+            "camera" -> CameraMicrophoneDiagnostics(context)
+            "audio" -> CameraMicrophoneDiagnostics(context)
+            "sensors" -> {
+                BatteryChargingDiagnostics(context)
+                AdditionalHardwareDiagnostics(context)
+            }
+            "connectivity" -> ConnectivityDiagnostics(context)
+            "display" -> {
+                Text("Full-screen black, white, red, green and blue display check.")
+                Button(onClick = { openDialog = true }) { Text("Start display test") }
+            }
+            "touch" -> {
+                Text("Touch each cell in the 5 × 6 grid.")
+                Button(onClick = { openDialog = true }) { Text("Start Touch Grid") }
+            }
+            else -> Text("Select a test from the Audit home screen.")
+        }
+    }
+    if (openDialog && testId == "display") DisplayUniformityDialog { openDialog = false }
+    if (openDialog && testId == "touch") TouchGridDialog { openDialog = false }
 }
