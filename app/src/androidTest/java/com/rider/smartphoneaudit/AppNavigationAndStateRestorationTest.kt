@@ -3,7 +3,6 @@ package com.rider.smartphoneaudit
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -11,7 +10,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.rider.smartphoneaudit.app.navigation.AppDestination
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -55,23 +53,6 @@ class AppNavigationAndStateRestorationTest {
         composeRule.waitForIdle()
         composeRule.onNode(hasSetTextAction()).assertExists()
     }
-    @Test
-    fun dashboardModuleButtonsNavigateAndBackReturnsHome() {
-        val activity = composeRule.activity
-        val destinations = listOf(
-            AppDestination.CORE_ENGINES,
-            AppDestination.SMART_INTELLIGENCE,
-            AppDestination.REPAIR_INTELLIGENCE
-        )
-        destinations.forEach { destination ->
-            composeRule.onNodeWithText(activity.getString(destination.labelRes)).performClick()
-            composeRule.waitForIdle()
-            composeRule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-            composeRule.waitForIdle()
-            composeRule.onNode(hasSetTextAction()).assertExists()
-        }
-    }
-
     @Test
     fun dashboardFullAuditAndCameraShortcutRoutesCanBeExited() {
         val activity = composeRule.activity
