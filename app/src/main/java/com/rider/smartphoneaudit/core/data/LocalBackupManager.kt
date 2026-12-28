@@ -36,33 +36,56 @@ object LocalBackupManager {
         val sessions = database.inspectionDao().getAll()
         val customerIds = customers.mapTo(hashSetOf()) { it.id }
         val deviceById = devices.associateBy { it.id }
-        val validSessions = sessions.filter { it.deviceId in deviceById }
-        val sessionById = validSessions.associateBy { it.id }
+        val sessionById = sessions.associateBy { it.id }
+        val testRecords = database.auditTestRecordDao().getAll()
+        val repairRecords = database.repairRecordDao().getAll()
+        val technicianNotes = database.technicianNoteDao().getAll()
+        val reportRecords = database.reportRecordDao().getAll()
+        val comparisons = database.comparisonRecordDao().getAll()
+        val reminders = database.retestReminderDao().getAll()
+
+        // Refuse to create a backup that silently omits orphaned or cross-linked rows.
+        require(devices.all { it.customerId == null || it.customerId in customerIds }) {
+            "A device references a missing customer; repair the local records before exporting."
+        }
+        require(sessions.all { it.deviceId in deviceById }) {
+            "An inspection references a missing device; repair the local records before exporting."
+        }
+        require(testRecords.all { it.inspectionId in sessionById }) {
+            "A test result references a missing inspection; repair the local records before exporting."
+        }
+        require(repairRecords.all { repair ->
+            val device = deviceById[repair.deviceId]
+            device != null &&
+                (repair.customerId == null || repair.customerId in customerIds) &&
+                (repair.customerId == null || device.customerId == null || repair.customerId == device.customerId) &&
+                (repair.inspectionId == null || sessionById[repair.inspectionId]?.deviceId == repair.deviceId)
+        }) { "A repair record contains an invalid customer, device or inspection link." }
+        require(technicianNotes.all { note ->
+            val device = note.deviceId?.let { deviceById[it] }
+            (note.customerId == null || note.customerId in customerIds) &&
+                (note.deviceId == null || device != null) &&
+                (device?.customerId == null || note.customerId == null || device.customerId == note.customerId)
+        }) { "A technician note contains an invalid customer or device link." }
+        require(reportRecords.all { it.inspectionId in sessionById }) {
+            "A report references a missing inspection; repair the local records before exporting."
+        }
+        require(comparisons.all { comparison ->
+            comparison.deviceId in deviceById &&
+                sessionById[comparison.beforeInspectionId]?.deviceId == comparison.deviceId &&
+                sessionById[comparison.afterInspectionId]?.deviceId == comparison.deviceId
+        }) { "A comparison contains an invalid device or inspection link." }
+        require(reminders.all { reminder ->
+            reminder.deviceId in deviceById &&
+                sessionById[reminder.inspectionId]?.deviceId == reminder.deviceId
+        }) { "A retest reminder contains an invalid device or inspection link." }
+
         root.put("customers", JSONArray().apply { customers.forEach { put(it.toJson()) } })
         root.put("devices", JSONArray().apply { devices.forEach { put(it.toJson()) } })
-        root.put("sessions", JSONArray().apply { validSessions.forEach { put(it.toJson()) } })
-        root.put("tests", JSONArray().apply {
-            database.auditTestRecordDao().getAll().filter { it.inspectionId in sessionById }.forEach { put(it.toJson()) }
-        })
-        val repairRecords = database.repairRecordDao().getAll()
-        require(repairRecords.none { repair ->
-            val linkedDeviceCustomer = deviceById[repair.deviceId]?.customerId
-            repair.customerId != null && linkedDeviceCustomer != null && repair.customerId != linkedDeviceCustomer
-        }) { "A repair record links a different customer than its device." }
-        root.put("repairs", JSONArray().apply {
-            repairRecords.filter { repair ->
-                repair.deviceId in deviceById &&
-                    (repair.customerId == null || repair.customerId in customerIds) &&
-                    (repair.inspectionId == null || sessionById[repair.inspectionId]?.deviceId == repair.deviceId)
-            }.forEach { put(it.toJson()) }
-        })
-        root.put("notes", JSONArray().apply {
-            database.technicianNoteDao().getAll().filter { note ->
-                (note.customerId == null || note.customerId in customerIds) &&
-                    (note.deviceId == null || note.deviceId in deviceById)
-            }.forEach { put(it.toJson()) }
-        })
-        val reportRecords = database.reportRecordDao().getAll().filter { it.inspectionId in sessionById }
+        root.put("sessions", JSONArray().apply { sessions.forEach { put(it.toJson()) } })
+        root.put("tests", JSONArray().apply { testRecords.forEach { put(it.toJson()) } })
+        root.put("repairs", JSONArray().apply { repairRecords.forEach { put(it.toJson()) } })
+        root.put("notes", JSONArray().apply { technicianNotes.forEach { put(it.toJson()) } })
         root.put("reports", JSONArray().apply { reportRecords.forEach { put(it.toJson()) } })
         var reportBytesTotal = 0L
         root.put("reportFiles", JSONArray().apply {
@@ -80,18 +103,8 @@ object LocalBackupManager {
                 put(JSONObject().put("fileName", report.fileName).put("contentBase64", Base64.encodeToString(bytes, Base64.NO_WRAP)))
             }
         })
-        root.put("comparisons", JSONArray().apply {
-            database.comparisonRecordDao().getAll().filter { comparison ->
-                val before = sessionById[comparison.beforeInspectionId]
-                val after = sessionById[comparison.afterInspectionId]
-                comparison.deviceId in deviceById && before?.deviceId == comparison.deviceId && after?.deviceId == comparison.deviceId
-            }.forEach { put(it.toJson()) }
-        })
-        root.put("reminders", JSONArray().apply {
-            database.retestReminderDao().getAll().filter { reminder ->
-                reminder.deviceId in deviceById && sessionById[reminder.inspectionId]?.deviceId == reminder.deviceId
-            }.forEach { put(it.toJson()) }
-        })
+        root.put("comparisons", JSONArray().apply { comparisons.forEach { put(it.toJson()) } })
+        root.put("reminders", JSONArray().apply { reminders.forEach { put(it.toJson()) } })
         listOf("customers", "devices", "sessions", "tests", "repairs", "notes", "reports", "reportFiles", "comparisons", "reminders").forEach { table ->
             require(root.getJSONArray(table).length() <= MAX_RECORDS_PER_TABLE) { "Too many $table records to export." }
         }
