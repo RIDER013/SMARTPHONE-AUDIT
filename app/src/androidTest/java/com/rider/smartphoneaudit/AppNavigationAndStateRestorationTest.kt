@@ -54,4 +54,38 @@ class AppNavigationAndStateRestorationTest {
         composeRule.waitForIdle()
         composeRule.onNode(hasSetTextAction()).assertExists()
     }
+    @Test
+    fun dashboardModuleButtonsOpenTheirScreensAndBackReturnsHome() {
+        val activity = composeRule.activity
+        val destinations = listOf(
+            AppDestination.CORE_ENGINES to R.string.core_engines_title,
+            AppDestination.SMART_INTELLIGENCE to R.string.intelligence_title,
+            AppDestination.REPAIR_INTELLIGENCE to R.string.repair_intelligence_title
+        )
+        destinations.forEach { (destination, headingRes) ->
+            composeRule.onNodeWithText(activity.getString(destination.labelRes)).performClick()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithText(activity.getString(headingRes)).assertExists()
+            composeRule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            composeRule.waitForIdle()
+            composeRule.onNode(hasSetTextAction()).assertExists()
+        }
+    }
+
+    @Test
+    fun dashboardFullAuditAndCameraShortcutRoutesCanBeExited() {
+        val activity = composeRule.activity
+        composeRule.onNodeWithText(activity.getString(R.string.run_full_audit)).performClick()
+        composeRule.waitForIdle()
+        composeRule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        composeRule.waitForIdle()
+        composeRule.onNode(hasSetTextAction()).assertExists()
+
+        composeRule.onNodeWithText(activity.getString(R.string.camera_diagnostics)).performClick()
+        composeRule.waitForIdle()
+        composeRule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        composeRule.waitForIdle()
+        composeRule.onNode(hasSetTextAction()).assertExists()
+    }
+
 }
