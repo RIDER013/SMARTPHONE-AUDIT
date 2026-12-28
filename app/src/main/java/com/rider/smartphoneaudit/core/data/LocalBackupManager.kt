@@ -93,6 +93,9 @@ object LocalBackupManager {
 
     suspend fun restoreJson(database: AuditDatabase, json: String, mode: BackupRestoreMode, reportsDirectory: File? = null): BackupRestoreResult = withContext(Dispatchers.IO) {
         val backup = validateAndParse(json)
+        require(backup.reportFiles.isEmpty() || reportsDirectory != null) {
+            "This backup contains PDF files, but no reports directory was provided for restore."
+        }
         val previousReportNames = if (mode == BackupRestoreMode.REPLACE) database.reportRecordDao().getAll().map { it.fileName } else emptyList()
         val restoredReportNames = mutableMapOf<String, String>()
         val createdReportFiles = mutableListOf<File>()
