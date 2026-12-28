@@ -318,4 +318,31 @@ class LocalBackupManagerInstrumentedTest {
         }
     }
 
+    @Test
+    fun pdfBackupWithoutRestoreDirectoryIsRejectedBeforeDatabaseChanges() = runBlocking {
+        val source = newDatabase()
+        val target = newDatabase()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val sourceReports = File(context.cacheDir, "backup-no-destination-${System.nanoTime()}").apply { mkdirs() }
+        try {
+            seedDatabase(source)
+            File(sourceReports, "rider-test-report.pdf").writeBytes("%PDF-1.4\\nvalid fixture".toByteArray(Charsets.US_ASCII))
+            val json = LocalBackupManager.exportJson(source, sourceReports)
+            target.customerDao().insert(CustomerEntity(name = "Keep existing data"))
+
+            val error = runCatching {
+                LocalBackupManager.restoreJson(target, json, BackupRestoreMode.REPLACE)
+            }.exceptionOrNull()
+
+            assertTrue(error is IllegalArgumentException)
+            assertEquals("Keep existing data", target.customerDao().getAll().single().name)
+            assertEquals(0, target.deviceDao().getAll().size)
+        } finally {
+            source.close()
+            target.close()
+            sourceReports.deleteRecursively()
+        }
+    }
+
+
 }
