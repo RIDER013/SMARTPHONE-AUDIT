@@ -258,7 +258,7 @@ abstract class AuditDatabase : RoomDatabase() {
     abstract fun retestReminderDao(): RetestReminderDao
 
     companion object {
-        private val MIGRATION_1_2 = object : Migration(1, 2) {
+        internal val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(database: SupportSQLiteDatabase) {
                 database.execSQL("ALTER TABLE devices ADD COLUMN customerId INTEGER")
                 database.execSQL("ALTER TABLE repair_records ADD COLUMN customerId INTEGER")
@@ -272,7 +272,7 @@ abstract class AuditDatabase : RoomDatabase() {
         }
 
 
-        private val MIGRATION_2_3 = object : Migration(2, 3) {
+        internal val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(database: SupportSQLiteDatabase) {
                 database.execSQL("CREATE TABLE IF NOT EXISTS report_records (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, inspectionId INTEGER NOT NULL, reportReference TEXT NOT NULL, fileName TEXT NOT NULL, generatedAt INTEGER NOT NULL, appVersion TEXT NOT NULL, includeIdentifiers INTEGER NOT NULL, includeNotes INTEGER NOT NULL, includeMeasurements INTEGER NOT NULL, qrPayload TEXT NOT NULL)")
                 database.execSQL("CREATE TABLE IF NOT EXISTS comparison_records (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, deviceId INTEGER NOT NULL, beforeInspectionId INTEGER NOT NULL, afterInspectionId INTEGER NOT NULL, createdAt INTEGER NOT NULL, summary TEXT NOT NULL DEFAULT '')")
@@ -280,7 +280,7 @@ abstract class AuditDatabase : RoomDatabase() {
             }
         }
 
-        private val MIGRATION_3_4 = object : Migration(3, 4) {
+        internal val MIGRATION_3_4 = object : Migration(3, 4) {
             override fun migrate(database: SupportSQLiteDatabase) {
                 database.execSQL("ALTER TABLE inspection_sessions ADD COLUMN assistantIndex INTEGER NOT NULL DEFAULT 0")
                 database.execSQL("ALTER TABLE inspection_sessions ADD COLUMN assistantPaused INTEGER NOT NULL DEFAULT 0")
