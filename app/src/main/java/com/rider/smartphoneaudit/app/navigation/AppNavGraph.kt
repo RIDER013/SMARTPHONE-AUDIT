@@ -338,7 +338,7 @@ private fun DisplayUniformityDialog(onClose: () -> Unit) {
 
 @Composable
 private fun TouchGridDialog(onClose: () -> Unit) {
-    var touched by rememberSaveable(saver = listSaver(save = { it.toList() }, restore = { it.toSet() })) { mutableStateOf(setOf<Int>()) }
+    var touched by rememberSaveable(stateSaver = listSaver<Set<Int>, Int>(save = { it.toList() }, restore = { it.toSet() })) { mutableStateOf(setOf<Int>()) }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         ImmersiveDialogSystemUi()
             Column(Modifier.fillMaxSize().background(Color.Black).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
