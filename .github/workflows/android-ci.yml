@@ -45,6 +45,11 @@ jobs:
           printf '%s\n' "$BADGING" | grep -F "package: name='com.rider.smartphoneaudit'"
           printf '%s\n' "$BADGING" | grep -F "sdkVersion:'24'"
           printf '%s\n' "$BADGING" | grep -F "targetSdkVersion:'36'"
+      - name: Enable KVM group permissions
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
       - name: Install and launch release and debug APKs on Android emulator
         uses: ReactiveCircus/android-emulator-runner@v2
         with:
