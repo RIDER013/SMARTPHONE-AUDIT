@@ -323,7 +323,7 @@ private fun DisplayUniformityDialog(onClose: () -> Unit) {
     val labels = listOf(stringResource(R.string.display_black), stringResource(R.string.display_white), stringResource(R.string.display_red), stringResource(R.string.display_green), stringResource(R.string.display_blue))
     var index by remember { mutableIntStateOf(0) }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        ImmersiveHomeDialogSystemUi()
+        ImmersiveDialogSystemUi()
         Box(Modifier.fillMaxSize().background(colours[index]).clickable { index = (index + 1) % colours.size }) {
             Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp).background(Color.Black.copy(alpha = 0.78f), RoundedCornerShape(2.dp)).padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(labels[index], color = Color.White, style = MaterialTheme.typography.labelLarge)
@@ -335,38 +335,11 @@ private fun DisplayUniformityDialog(onClose: () -> Unit) {
 }
 
 @Composable
-private fun ImmersiveHomeDialogSystemUi() {
-    val dialogView = LocalView.current
-    val dialogWindow = (dialogView.parent as? DialogWindowProvider)?.window
-    val oldSystemUi = dialogWindow?.decorView?.systemUiVisibility ?: 0
-    SideEffect {
-        dialogWindow?.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
-        dialogWindow?.decorView?.systemUiVisibility =
-            View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
-                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-    }
-    DisposableEffect(dialogWindow) {
-        onDispose { dialogWindow?.decorView?.systemUiVisibility = oldSystemUi }
-    }
-}
-
-@Composable
 private fun TouchGridDialog(onClose: () -> Unit) {
     var touched by remember { mutableStateOf(setOf<Int>()) }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        val dialogView = LocalView.current
-        val dialogWindow = (dialogView.parent as? DialogWindowProvider)?.window
-        val oldSystemUi = dialogWindow?.decorView?.systemUiVisibility ?: 0
-        SideEffect {
-            dialogWindow?.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
-            dialogWindow?.decorView?.systemUiVisibility =
-                View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
-                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-        }
-        DisposableEffect(dialogWindow) {
-            onDispose { dialogWindow?.decorView?.systemUiVisibility = oldSystemUi }
-        }
-        Column(Modifier.fillMaxSize().background(Color.Black).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        ImmersiveDialogSystemUi()
+            Column(Modifier.fillMaxSize().background(Color.Black).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.touch_grid_progress_title, touched.size), color = Color.White, style = MaterialTheme.typography.titleMedium)
                 TextButton(onClick = onClose) { Text(stringResource(R.string.exit), color = Color.White) }
