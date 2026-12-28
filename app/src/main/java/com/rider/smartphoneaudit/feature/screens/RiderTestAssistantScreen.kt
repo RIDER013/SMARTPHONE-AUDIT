@@ -152,27 +152,27 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
     var loading by remember { mutableStateOf(true) }
     val availableDevicesFlow = remember(db) { db.deviceDao().observeAll() }
     val availableDevices by availableDevicesFlow.collectAsState(initial = emptyList())
-    var selectedDeviceId by remember { mutableStateOf<Long?>(null) }
-    var devicePickerExpanded by remember { mutableStateOf(false) }
-    var permissionDenied by remember { mutableStateOf(false) }
-    var permissionPermanent by remember { mutableStateOf(false) }
-    var permissionAsked by remember { mutableStateOf(false) }
-    var showPermissionSettingsDialog by remember { mutableStateOf(false) }
-    var hardwareReady by remember { mutableStateOf(false) }
-    var sensorDetected by remember { mutableStateOf(false) }
-    var sensorReading by remember { mutableStateOf("") }
-    var volumeUp by remember { mutableStateOf(false) }
-    var volumeDown by remember { mutableStateOf(false) }
-    var cameraResult by remember { mutableStateOf(false) }
+    var selectedDeviceId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var devicePickerExpanded by rememberSaveable { mutableStateOf(false) }
+    var permissionDenied by rememberSaveable { mutableStateOf(false) }
+    var permissionPermanent by rememberSaveable { mutableStateOf(false) }
+    var permissionAsked by rememberSaveable { mutableStateOf(false) }
+    var showPermissionSettingsDialog by rememberSaveable { mutableStateOf(false) }
+    var hardwareReady by rememberSaveable { mutableStateOf(false) }
+    var sensorDetected by rememberSaveable { mutableStateOf(false) }
+    var sensorReading by rememberSaveable { mutableStateOf("") }
+    var volumeUp by rememberSaveable { mutableStateOf(false) }
+    var volumeDown by rememberSaveable { mutableStateOf(false) }
+    var cameraResult by rememberSaveable { mutableStateOf(false) }
     var touchCells by rememberSaveable(saver = listSaver(save = { it.toList() }, restore = { it.toSet() })) { mutableStateOf(setOf<Int>()) }
-    var multiTouchDetected by remember { mutableStateOf(false) }
-    var showDisplayTest by remember { mutableStateOf(false) }
-    var showTouchTest by remember { mutableStateOf(false) }
-    var showMultiTouchTest by remember { mutableStateOf(false) }
-    var showPowerPrompt by remember { mutableStateOf(false) }
-    var leftForPowerCycle by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf("RIDER Test Assistant is ready. All checks run locally on this phone.") }
-    var retrySignal by remember { mutableIntStateOf(0) }
+    var multiTouchDetected by rememberSaveable { mutableStateOf(false) }
+    var showDisplayTest by rememberSaveable { mutableStateOf(false) }
+    var showTouchTest by rememberSaveable { mutableStateOf(false) }
+    var showMultiTouchTest by rememberSaveable { mutableStateOf(false) }
+    var showPowerPrompt by rememberSaveable { mutableStateOf(false) }
+    var leftForPowerCycle by rememberSaveable { mutableStateOf(false) }
+    var message by rememberSaveable { mutableStateOf("RIDER Test Assistant is ready. All checks run locally on this phone.") }
+    var retrySignal by rememberSaveable { mutableIntStateOf(0) }
     val currentSessionId = session?.id ?: -1L
     val recordsFlow = remember(db, currentSessionId) { db.auditTestRecordDao().observeForInspection(currentSessionId) }
     val records by recordsFlow.collectAsState(initial = emptyList())
@@ -970,8 +970,8 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
         ImmersiveDialogSystemUi()
         val colours = listOf(Color.Black, Color.White, Color.Red, Color.Green, Color.Blue)
         val labels = listOf("BLACK", "WHITE", "RED", "GREEN", "BLUE")
-        var colourIndex by remember { mutableIntStateOf(0) }
-        var askDefect by remember { mutableStateOf(false) }
+        var colourIndex by rememberSaveable { mutableIntStateOf(0) }
+        var askDefect by rememberSaveable { mutableStateOf(false) }
         Box(Modifier.fillMaxSize().background(colours[colourIndex]).clickable {
             if (colourIndex < colours.lastIndex) colourIndex++ else askDefect = true
         }) {
