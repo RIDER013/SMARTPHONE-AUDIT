@@ -44,7 +44,7 @@ On Windows, use `gradlew.bat :app:assembleDebug`.
 3. Set `storeFile`, `storePassword`, `keyAlias`, and `keyPassword` in `keystore.properties`.
 4. Run `./gradlew :app:assembleRelease`.
 
-The release build uses your keystore when `keystore.properties` is present. Without it, Gradle can assemble an unsigned release APK for verification. Never commit your keystore or real passwords.
+The release build uses your keystore when `keystore.properties` is present. Without it, Gradle uses the built-in debug signing configuration as a temporary evaluation fallback, so the release APK is signed but does not have a private production signing identity. Configure your own keystore before distributing the app; do not use the CI fallback APK as the permanent marketplace signing identity. Never commit your keystore or real passwords.
 
 ## Customization
 
