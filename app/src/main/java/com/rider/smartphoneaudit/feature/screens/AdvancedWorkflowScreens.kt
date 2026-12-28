@@ -162,7 +162,7 @@ fun DevicePassportWorkflowScreen(db: AuditDatabase, context: Context, navigate: 
                         withContext(Dispatchers.IO) {
                             @Suppress("DEPRECATION")
                             val appVersion = context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "unknown"
-                            val fileName = "smartphone-audit-" + session.id + "-" + System.currentTimeMillis() + ".pdf"
+                            val fileName = "smartphone-audit-" + session.id + "-" + System.currentTimeMillis() + "-" + UUID.randomUUID() + ".pdf"
                             val directory = File(context.filesDir, "reports").apply { mkdirs() }
                             val file = File(directory, fileName)
                             generatedFile = file
