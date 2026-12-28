@@ -410,16 +410,35 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
                 enabled = jobTitle.isNotBlank() && reportedIssue.isNotBlank(),
                 onClick = {
                     scope.launch {
-                        db.repairRecordDao().insert(
-                            RepairRecordEntity(
-                                deviceId = selectedDeviceId ?: return@launch, inspectionId = linkedSessionId,
-                                title = jobTitle.trim(), customerReportedIssue = reportedIssue.trim(), notes = serviceNotes.trim(),
-                                technician = technician.trim(), workSummary = workSummary.trim(),
-                                customerId = selectedCustomerId, status = "OPEN"
-                            )
-                        )
-                        jobTitle = ""; reportedIssue = ""; workSummary = ""; serviceNotes = ""; linkedSessionId = null
-                        message = context.getString(R.string.service_intake_saved)
+                        try {
+                            val deviceId = selectedDeviceId ?: error("Select a customer device first.")
+                            val customerId = selectedCustomerId ?: error("Select the device's customer first.")
+                            db.withTransaction {
+                                val currentCustomer = db.customerDao().getById(customerId)
+                                    ?: error("The selected customer no longer exists.")
+                                val currentDevice = db.deviceDao().getById(deviceId)
+                                    ?: error("The selected device no longer exists.")
+                                require(currentDevice.customerId == currentCustomer.id) {
+                                    "The selected device is not linked to the selected customer."
+                                }
+                                val currentInspection = linkedSessionId?.let { db.inspectionDao().getById(it) }
+                                require(linkedSessionId == null || currentInspection?.deviceId == currentDevice.id) {
+                                    "The linked inspection does not belong to the selected device."
+                                }
+                                db.repairRecordDao().insert(
+                                    RepairRecordEntity(
+                                        deviceId = currentDevice.id, inspectionId = currentInspection?.id,
+                                        title = jobTitle.trim(), customerReportedIssue = reportedIssue.trim(), notes = serviceNotes.trim(),
+                                        technician = technician.trim(), workSummary = workSummary.trim(),
+                                        customerId = currentCustomer.id, status = "OPEN"
+                                    )
+                                )
+                            }
+                            jobTitle = ""; reportedIssue = ""; workSummary = ""; serviceNotes = ""; linkedSessionId = null
+                            message = context.getString(R.string.service_intake_saved)
+                        } catch (error: Exception) {
+                            message = context.getString(R.string.delete_failed, error.localizedMessage ?: context.getString(R.string.database_error))
+                        }
                     }
                 },
                 modifier = Modifier.fillMaxWidth()
@@ -494,9 +513,28 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
             enabled = noteText.isNotBlank() && selectedCustomerId != null,
             onClick = {
                 scope.launch {
-                    db.technicianNoteDao().insert(TechnicianNoteEntity(customerId = selectedCustomerId, deviceId = selectedDeviceId, note = noteText.trim()))
-                    noteText = ""
-                    message = context.getString(R.string.technician_note_saved)
+                    try {
+                        val customerId = selectedCustomerId ?: error("Select a customer first.")
+                        db.withTransaction {
+                            val customer = db.customerDao().getById(customerId)
+                                ?: error("The selected customer no longer exists.")
+                            val deviceId = selectedDeviceId
+                            if (deviceId != null) {
+                                val device = db.deviceDao().getById(deviceId)
+                                    ?: error("The selected device no longer exists.")
+                                require(device.customerId == customer.id) {
+                                    "The selected device is not linked to the selected customer."
+                                }
+                            }
+                            db.technicianNoteDao().insert(
+                                TechnicianNoteEntity(customerId = customer.id, deviceId = deviceId, note = noteText.trim())
+                            )
+                        }
+                        noteText = ""
+                        message = context.getString(R.string.technician_note_saved)
+                    } catch (error: Exception) {
+                        message = context.getString(R.string.delete_failed, error.localizedMessage ?: context.getString(R.string.database_error))
+                    }
                 }
             },
             modifier = Modifier.fillMaxWidth()
