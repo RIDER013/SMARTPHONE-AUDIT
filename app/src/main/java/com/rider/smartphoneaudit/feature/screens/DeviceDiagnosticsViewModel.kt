@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicInteger
 
 data class DeviceDiagnosticsState(
     val wifiSupported: Boolean = false,
@@ -63,6 +64,7 @@ class DeviceDiagnosticsViewModel(application: Application) : AndroidViewModel(ap
     val sensorReadings: StateFlow<Map<Int, String>> = _sensorReadings.asStateFlow()
     private var sensorListener: SensorEventListener? = null
     private val lastSensorUpdate = mutableMapOf<Int, Long>()
+    private val refreshGeneration = AtomicInteger()
 
     init { refresh() }
 
@@ -100,6 +102,7 @@ class DeviceDiagnosticsViewModel(application: Application) : AndroidViewModel(ap
     }
 
     fun refresh() {
+        val requestGeneration = refreshGeneration.incrementAndGet()
         viewModelScope.launch(Dispatchers.IO) {
             val pm = app.packageManager
             val bluetoothPermissionNeeded = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
@@ -129,6 +132,7 @@ class DeviceDiagnosticsViewModel(application: Application) : AndroidViewModel(ap
                 (app.getSystemService(Context.LOCATION_SERVICE) as LocationManager).isProviderEnabled(LocationManager.GPS_PROVIDER)
             }.getOrDefault(false)
             val usbCount = runCatching { (app.getSystemService(Context.USB_SERVICE) as UsbManager).deviceList.size }.getOrDefault(0)
+            if (refreshGeneration.get() != requestGeneration) return@launch
             _state.value = DeviceDiagnosticsState(
                 wifiSupported = pm.hasSystemFeature(PackageManager.FEATURE_WIFI),
                 wifiEnabled = wifiEnabled,
@@ -152,7 +156,7 @@ class DeviceDiagnosticsViewModel(application: Application) : AndroidViewModel(ap
                 refreshedAt = System.currentTimeMillis()
             )
             withContext(Dispatchers.Main) {
-                if (sensorListener != null) startSensorMonitoring()
+                if (refreshGeneration.get() == requestGeneration && sensorListener != null) startSensorMonitoring()
             }
         }
     }
