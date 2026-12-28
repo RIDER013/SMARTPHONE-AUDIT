@@ -179,7 +179,8 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
     var showMultiTouchTest by rememberSaveable { mutableStateOf(false) }
     var showPowerPrompt by rememberSaveable { mutableStateOf(false) }
     var leftForPowerCycle by rememberSaveable { mutableStateOf(false) }
-    var message by rememberSaveable { mutableStateOf("RIDER Test Assistant is ready. All checks run locally on this phone.") }
+    var message by rememberSaveable { mutableStateOf(context.getString(R.string.assistant_ready)) }
+    var awaitingUserConfirmation by rememberSaveable { mutableStateOf(false) }
     var retrySignal by rememberSaveable { mutableIntStateOf(0) }
     var retryRequestedStepId by remember { mutableStateOf<String?>(null) }
     val currentSessionId = session?.id ?: -1L
@@ -208,7 +209,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
                     measuredValue = value,
                     unit = unit,
                     details = details,
-                    limitation = "Offline diagnostic result; not a manufacturer certification.",
+                    limitation = context.getString(R.string.diagnostic_limitations),
                     evidenceSource = "RIDER_TEST_ASSISTANT",
                     confidence = if (status == "PASS" || status == "FAIL") 0.85f else 0.35f
                 )
@@ -247,7 +248,8 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
         showDisplayTest = false
         showTouchTest = false
         showMultiTouchTest = false
-        message = if (status == "SKIPPED") "Skipped. Moving to the next check." else "Saved $status. Moving to the next check."
+        awaitingUserConfirmation = false
+        message = if (status == "SKIPPED") context.getString(R.string.assistant_skip_next) else context.getString(R.string.assistant_saved_next, status)
     }
 
     fun startSession(existing: InspectionSessionEntity? = null) {
@@ -286,7 +288,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
                     val id = db.inspectionDao().insert(
                         InspectionSessionEntity(
                             deviceId = deviceId,
-                            title = "Full Audit · " + DateFormat.getDateTimeInstance().format(Date()),
+                            title = context.getString(R.string.assistant_full_audit_title, DateFormat.getDateTimeInstance().format(Date())),
                             mode = "FULL_AUDIT_ASSISTANT",
                             assistantIndex = 0,
                             assistantPaused = false
@@ -295,7 +297,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
                     session = db.inspectionDao().getById(id)
                 }
             } catch (error: Exception) {
-                message = "Could not start the audit: " + (error.localizedMessage ?: "unknown error")
+                message = context.getString(R.string.assistant_start_failed, error.localizedMessage ?: context.getString(R.string.unknown_error))
             } finally {
                 loading = false
             }
@@ -336,7 +338,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
                         val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
                         val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
                         val pct = if (level >= 0 && scale > 0) level * 100.0 / scale else null
-                        if (pct == null) "UNAVAILABLE" to "Battery readings were not exposed by Android."
+                        if (pct == null) "UNAVAILABLE" to context.getString(R.string.assistant_battery_readings_unavailable)
                         else {
                             val temp = intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
                             val voltage = intent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1) ?: -1
@@ -387,14 +389,14 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
                             Sensor.TYPE_LIGHT to "Ambient light"
                         )
                         val found = checks.filter { manager.getDefaultSensor(it.first) != null }.map { it.second }
-                        if (found.isEmpty()) "UNAVAILABLE" to "No supported sensors from this test group were exposed."
-                        else "PASS" to "Available sensors: ${found.joinToString()}. Presence does not confirm functional accuracy."
+                        if (found.isEmpty()) "UNAVAILABLE" to context.getString(R.string.assistant_no_supported_sensors)
+                        else "PASS" to context.getString(R.string.assistant_available_sensors, found.joinToString())
                     }
                     "connectivity.wifi" -> {
                         val supported = context.packageManager.hasSystemFeature(PackageManager.FEATURE_WIFI)
                         val enabled = runCatching { (context.applicationContext.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager).isWifiEnabled }.getOrDefault(false)
-                        if (!supported) "UNAVAILABLE" to "Wi-Fi hardware is not exposed."
-                        else "PASS" to "Wi-Fi hardware present; radio ${if (enabled) "enabled" else "disabled"}."
+                        if (!supported) "UNAVAILABLE" to context.getString(R.string.assistant_wifi_hardware_unavailable)
+                        else "PASS" to context.getString(R.string.assistant_wifi_radio_state, if (enabled) "enabled" else "disabled")
                     }
                     "connectivity.network" -> {
                         val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -405,11 +407,11 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
                             NetworkCapabilities.TRANSPORT_ETHERNET to "Ethernet",
                             NetworkCapabilities.TRANSPORT_BLUETOOTH to "Bluetooth"
                         ).filter { caps?.hasTransport(it.first) == true }.map { it.second }
-                        "PASS" to if (transports.isEmpty()) "No active network transport is currently connected." else "Active transport: ${transports.joinToString()}."
+                        "PASS" to if (transports.isEmpty()) context.getString(R.string.assistant_no_active_network) else "Active transport: ${transports.joinToString()}."
                     }
-                    else -> "UNAVAILABLE" to "This automatic check is not available."
+                    else -> "UNAVAILABLE" to context.getString(R.string.assistant_auto_check_unavailable)
                 }
-            }.getOrElse { "INCONCLUSIVE" to (it.localizedMessage ?: "Android did not return a reliable reading.") }
+            }.getOrElse { "INCONCLUSIVE" to (it.localizedMessage ?: context.getString(R.string.assistant_android_unreliable_reading)) }
             advance(result.first, result.second)
         }
     }
@@ -422,7 +424,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
             permissionDenied = true
             permissionPermanent = shouldOpenAppSettingsAfterDenial(wasPreviouslyRequested, shouldShowRequestPermissionRationale(context, Manifest.permission.CAMERA))
             scope.launch {
-                advance("SKIPPED", "Camera permission was denied when this test started.")
+                advance("SKIPPED", context.getString(R.string.assistant_camera_permission_denied))
                 if (permissionPermanent) showPermissionSettingsDialog = true
             }
         }
@@ -435,7 +437,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
             permissionDenied = true
             permissionPermanent = shouldOpenAppSettingsAfterDenial(wasPreviouslyRequested, shouldShowRequestPermissionRationale(context, Manifest.permission.RECORD_AUDIO))
             scope.launch {
-                advance("SKIPPED", "Microphone permission was denied when this test started.")
+                advance("SKIPPED", context.getString(R.string.assistant_microphone_permission_denied))
                 if (permissionPermanent) showPermissionSettingsDialog = true
             }
         }
@@ -448,7 +450,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
             permissionDenied = true
             permissionPermanent = shouldOpenAppSettingsAfterDenial(wasPreviouslyRequested, shouldShowRequestPermissionRationale(context, Manifest.permission.BLUETOOTH_CONNECT))
             scope.launch {
-                advance("SKIPPED", "Nearby-device permission was denied when Bluetooth status was checked.")
+                advance("SKIPPED", context.getString(R.string.assistant_bluetooth_permission_denied))
                 if (permissionPermanent) showPermissionSettingsDialog = true
             }
         }
@@ -467,7 +469,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
                 val manager = context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
                 val adapter = runCatching { manager.adapter }.getOrNull()
                 val status = when {
-                    adapter == null -> "UNAVAILABLE" to "Bluetooth adapter is not available."
+                    adapter == null -> "UNAVAILABLE" to context.getString(R.string.assistant_bluetooth_adapter_unavailable)
                     adapter.isEnabled -> "PASS" to "Bluetooth adapter is present and enabled."
                     else -> "PASS" to "Bluetooth adapter is present and currently disabled."
                 }
@@ -476,7 +478,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
             AssistantKind.FLASH -> {
                 val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
                 val flashId = runCatching { cameraManager.cameraIdList.firstOrNull { cameraManager.getCameraCharacteristics(it).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true } }.getOrNull()
-                if (flashId == null) advance("UNAVAILABLE", "No camera flash is exposed on this device.")
+                if (flashId == null) advance("UNAVAILABLE", context.getString(R.string.assistant_no_flash))
                 else if (!cameraPermissionGranted) cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
                 else {
                     val torchStarted = runCatching { cameraManager.setTorchMode(flashId, true) }
@@ -487,7 +489,8 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
                             runCatching { cameraManager.setTorchMode(flashId, false) }
                         }
                         hardwareReady = false
-                        message = "Flash was triggered. Did the flashlight light up?"
+                        awaitingUserConfirmation = true
+                        message = context.getString(R.string.assistant_flash_prompt)
                     } else {
                         advance("INCONCLUSIVE", "Android could not activate the flash: ${torchStarted.exceptionOrNull()?.localizedMessage ?: "unknown error"}")
                     }
@@ -517,7 +520,8 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
                         player = null
                         file.delete()
                         hardwareReady = false
-                        message = "A short recording was played back. Could you hear your voice clearly?"
+                        awaitingUserConfirmation = true
+                        message = context.getString(R.string.assistant_microphone_prompt)
                     } catch (error: Exception) {
                         runCatching { recorder?.stop() }
                         runCatching { recorder?.release() }
@@ -538,7 +542,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
                             cameraManager.getCameraCharacteristics(it).get(android.hardware.camera2.CameraCharacteristics.LENS_FACING) == desiredFacing
                         }
                     }.getOrNull()
-                    if (cameraId == null) advance("UNAVAILABLE", "The requested camera is not exposed on this device.")
+                    if (cameraId == null) advance("UNAVAILABLE", context.getString(R.string.assistant_camera_not_exposed))
                     else {
                         try {
                             val opened = withTimeoutOrNull(10_000L) {
@@ -551,7 +555,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
                                             }
                                             override fun onDisconnected(camera: CameraDevice) {
                                                 camera.close()
-                                                if (continuation.isActive) continuation.resumeWith(Result.failure(IllegalStateException("Camera disconnected during initialization.")))
+                                                if (continuation.isActive) continuation.resumeWith(Result.failure(IllegalStateException(context.getString(R.string.assistant_camera_disconnected))))
                                             }
                                             override fun onError(camera: CameraDevice, error: Int) {
                                                 camera.close()
@@ -564,10 +568,11 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
                                 }
                             }
                             if (opened == null) {
-                                advance("INCONCLUSIVE", "Camera did not finish opening within 10 seconds.")
+                                advance("INCONCLUSIVE", context.getString(R.string.assistant_camera_open_timeout))
                             } else {
                                 hardwareReady = false
-                                message = "Camera opened successfully. Did the ${if (current.id == "camera.front") "front" else "rear"} camera activate?"
+                                awaitingUserConfirmation = true
+                                message = context.getString(R.string.assistant_camera_prompt, context.getString(if (current.id == "camera.front") R.string.camera_front else R.string.camera_rear))
                             }
                         } catch (error: Exception) {
                             if (error is CancellationException) throw error
@@ -731,7 +736,8 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
                         if (Build.VERSION.SDK_INT >= 26) vibrator.vibrate(android.os.VibrationEffect.createOneShot(350, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
                         else @Suppress("DEPRECATION") vibrator.vibrate(350L)
                         hardwareReady = false
-                        message = "A short vibration was triggered. Did you feel it?"
+                        awaitingUserConfirmation = true
+                        message = context.getString(R.string.assistant_vibration_prompt)
                     }
                 }
                 "audio.speaker", "audio.earpiece" -> {
@@ -786,7 +792,8 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
                         }
                     }
                     hardwareReady = false
-                    message = if (current.id == "audio.earpiece") "A tone was routed to the earpiece. Did you hear it there?" else "A tone was played. Did you hear it through the loudspeaker?"
+                    awaitingUserConfirmation = true
+                    message = context.getString(if (current.id == "audio.earpiece") R.string.assistant_earpiece_prompt else R.string.assistant_speaker_prompt)
                 }
                 else -> Unit
             }
@@ -803,7 +810,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
             db.inspectionDao().update(updated)
             session = updated
             retrySignal++
-            message = "Retrying failed checks. Previously completed passing checks will be kept."
+            message = context.getString(R.string.assistant_retry_prompt)
         }
     }
 
@@ -942,7 +949,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
                         Button(onClick = { leftForPowerCycle = false; showPowerPrompt = false; message = context.getString(R.string.assistant_power_prompt_message) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.assistant_power_check)) }
                     }
                     if (current.kind == AssistantKind.CONFIRM || current.kind == AssistantKind.FLASH || current.kind == AssistantKind.CAMERA || current.kind == AssistantKind.MICROPHONE) {
-                        if (message.contains("Did") || message.contains("hear") || message.contains("feel") || message.contains("activated") || message.contains("clear")) {
+                        if (awaitingUserConfirmation) {
                             Text(message, style = MaterialTheme.typography.bodyMedium)
                             TapHint(stringResource(R.string.tap_hint_answer))
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
