@@ -94,10 +94,10 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
     var pendingDeleteDeviceId by rememberSaveable { mutableStateOf<Long?>(null) }
     var pendingDeleteJobId by rememberSaveable { mutableStateOf<Long?>(null) }
     var pendingDeleteNoteId by rememberSaveable { mutableStateOf<Long?>(null) }
-    val pendingDeleteCustomerId = customer.ids.firstOrNull { it.id == pendingDeleteCustomerId }
+    val pendingDeleteCustomer = customers.firstOrNull { it.id == pendingDeleteCustomerId }
     val pendingDeleteDevice = allDevices.firstOrNull { it.id == pendingDeleteDeviceId }
     val pendingDeleteJob = repairs.firstOrNull { it.id == pendingDeleteJobId }
-    val pendingDeleteNoteId = note.ids.firstOrNull { it.id == pendingDeleteNoteId }
+    val pendingDeleteNote = notes.firstOrNull { it.id == pendingDeleteNoteId }
 
     val customerById = remember(customers) { customers.associateBy { it.id } }
     val deviceById = remember(allDevices) { allDevices.associateBy { it.id } }
