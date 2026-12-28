@@ -707,7 +707,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
                         return@launch
                     }
                     val oldMode = audio.mode
-                    val oldSpeaker = audio.isSpeakerphoneOn
+                    @Suppress("DEPRECATION") val oldSpeaker = audio.isSpeakerphoneOn
                     try {
                         if (current.id == "audio.earpiece") {
                             audio.mode = AudioManager.MODE_IN_COMMUNICATION
@@ -916,7 +916,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
     }
 
     if (showTouchTest) Dialog(onDismissRequest = { showTouchTest = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        ImmersiveAssistantDialogSystemUi()
+        ImmersiveDialogSystemUi()
         Column(Modifier.fillMaxSize().background(Color.Black).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(stringResource(R.string.assistant_touch_grid_count, touchCells.size), color = Color.White)
@@ -932,7 +932,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
     }
 
     if (showMultiTouchTest) Dialog(onDismissRequest = { showMultiTouchTest = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        ImmersiveAssistantDialogSystemUi()
+        ImmersiveDialogSystemUi()
         Box(Modifier.fillMaxSize().background(Color(0xFF161616)).pointerInput(Unit) {
             awaitEachGesture {
                 awaitFirstDown()
@@ -954,7 +954,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
     }
 
     if (showDisplayTest) Dialog(onDismissRequest = { showDisplayTest = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        ImmersiveAssistantDialogSystemUi()
+        ImmersiveDialogSystemUi()
         val colours = listOf(Color.Black, Color.White, Color.Red, Color.Green, Color.Blue)
         val labels = listOf("BLACK", "WHITE", "RED", "GREEN", "BLUE")
         var colourIndex by remember { mutableIntStateOf(0) }
@@ -1001,22 +1001,6 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
         confirmButton = { TextButton(onClick = { showPowerPrompt = false; scope.launch { advance("PASS", "User confirmed successful lock and unlock using the power button.") } }) { Text(stringResource(R.string.assistant_yes_pass)) } },
         dismissButton = { TextButton(onClick = { showPowerPrompt = false; scope.launch { advance("FAIL", "User reported that lock/unlock did not work as expected.") } }) { Text(stringResource(R.string.assistant_no_fail)) } }
     )
-}
-
-@Composable
-private fun ImmersiveAssistantDialogSystemUi() {
-    val dialogView = LocalView.current
-    val dialogWindow = (dialogView.parent as? DialogWindowProvider)?.window
-    val oldSystemUi = dialogWindow?.decorView?.systemUiVisibility ?: 0
-    SideEffect {
-        dialogWindow?.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
-        dialogWindow?.decorView?.systemUiVisibility =
-            View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
-                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-    }
-    DisposableEffect(dialogWindow) {
-        onDispose { dialogWindow?.decorView?.systemUiVisibility = oldSystemUi }
-    }
 }
 
 private fun shouldShowRequestPermissionRationale(context: Context, permission: String): Boolean {
