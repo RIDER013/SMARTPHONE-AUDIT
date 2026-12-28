@@ -67,11 +67,10 @@ object LocalBackupManager {
                 reminder.deviceId in deviceById && sessionById[reminder.inspectionId]?.deviceId == reminder.deviceId
             }.forEach { put(it.toJson()) }
         })
-        root.toString(2)
-    }
-
+            root.toString(2)
         }
     }
+
     suspend fun restoreJson(database: AuditDatabase, json: String, mode: BackupRestoreMode): BackupRestoreResult = withContext(Dispatchers.IO) {
         val backup = validateAndParse(json)
         database.withTransaction {
