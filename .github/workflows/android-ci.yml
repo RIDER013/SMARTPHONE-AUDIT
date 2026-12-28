@@ -61,7 +61,10 @@ jobs:
           ls -l /dev/kvm
           test -r /dev/kvm && test -w /dev/kvm
       - name: Start ADB server before emulator boot
-        run: adb start-server
+        run: |
+          ADB_PATH="${ANDROID_HOME:-/usr/local/lib/android/sdk}/platform-tools/adb"
+          test -x "$ADB_PATH"
+          "$ADB_PATH" start-server
       - name: Install and launch release and debug APKs on Android emulator
         uses: ReactiveCircus/android-emulator-runner@v2
         with:
