@@ -90,6 +90,9 @@ import kotlin.math.abs
 private enum class AssistantKind { AUTO, BLUETOOTH, CONFIRM, FLASH, MICROPHONE, CAMERA, TOUCH, MULTITOUCH, VOLUME, SENSOR, CHARGER, DISPLAY, POWER }
 private data class AssistantStep(val id: String, val title: String, val group: String, val kind: AssistantKind, val instruction: String)
 
+internal fun shouldSkipAssistantStep(priorStatus: String?, retryRequested: Boolean): Boolean =
+    priorStatus != null && priorStatus != "FAIL" && !retryRequested
+
 private fun buildAssistantPlan(context: Context) = listOf(
     AssistantStep("device.info", context.getString(R.string.assistant_device_info_title), context.getString(R.string.assistant_group_a), AssistantKind.AUTO, context.getString(R.string.assistant_device_info_instruction)),
     AssistantStep("battery.readings", context.getString(R.string.assistant_battery_readings_title), context.getString(R.string.assistant_group_a), AssistantKind.AUTO, context.getString(R.string.assistant_battery_readings_instruction)),
@@ -173,6 +176,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
     var leftForPowerCycle by rememberSaveable { mutableStateOf(false) }
     var message by rememberSaveable { mutableStateOf("RIDER Test Assistant is ready. All checks run locally on this phone.") }
     var retrySignal by rememberSaveable { mutableIntStateOf(0) }
+    var retryRequestedStepId by remember { mutableStateOf<String?>(null) }
     val currentSessionId = session?.id ?: -1L
     val recordsFlow = remember(db, currentSessionId) { db.auditTestRecordDao().observeForInspection(currentSessionId) }
     val records by recordsFlow.collectAsState(initial = emptyList())
@@ -222,6 +226,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
         if (settings.soundEnabled) {
             runCatching { (context.getSystemService(Context.AUDIO_SERVICE) as AudioManager).playSoundEffect(AudioManager.FX_KEY_CLICK) }
         }
+        retryRequestedStepId = null
         hardwareReady = false
         if (status != "SKIPPED") {
             permissionDenied = false
@@ -301,7 +306,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
         loading = false
     }
 
-    LaunchedEffect(session?.id, index, paused, step?.id, retrySignal, showPermissionSettingsDialog) {
+    LaunchedEffect(session?.id, index, paused, step?.id, retrySignal, retryRequestedStepId, showPermissionSettingsDialog) {
         val active = session ?: return@LaunchedEffect
         val current = step ?: run {
             if (!active.isCompleted && active.assistantIndex >= assistantPlan.size) {
@@ -313,7 +318,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
         }
         if (paused || active.isCompleted || showPermissionSettingsDialog) return@LaunchedEffect
         val prior = records.firstOrNull { it.testId == current.id }
-        if (prior != null && prior.status != "FAIL") {
+        if (shouldSkipAssistantStep(prior?.status, retryRequestedStepId == current.id)) {
             db.inspectionDao().update(active.copy(assistantIndex = active.assistantIndex + 1))
             session = active.copy(assistantIndex = active.assistantIndex + 1)
             return@LaunchedEffect
@@ -922,7 +927,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { scope.launch { val active = session ?: return@launch; db.inspectionDao().update(active.copy(assistantPaused = !paused)); session = active.copy(assistantPaused = !paused) } }, modifier = Modifier.weight(1f)) { Text(if (paused) stringResource(R.string.assistant_resume_button) else stringResource(R.string.assistant_pause)) }
                 OutlinedButton(onClick = { scope.launch { advance("SKIPPED", "User skipped this test.") } }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.assistant_skip)) }
-                OutlinedButton(onClick = { scope.launch { val active = session ?: return@launch; db.auditTestRecordDao().deleteForTest(active.id, current.id); message = context.getString(R.string.assistant_current_test_reset); hardwareReady = false; retrySignal++ } }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.assistant_retry)) }
+                OutlinedButton(onClick = { scope.launch { val active = session ?: return@launch; retryRequestedStepId = current.id; db.auditTestRecordDao().deleteForTest(active.id, current.id); message = context.getString(R.string.assistant_current_test_reset); hardwareReady = false; retrySignal++ } }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.assistant_retry)) }
             }
             OutlinedButton(onClick = { scope.launch { val active = session ?: return@launch; val pausedSession = active.copy(assistantPaused = true); db.inspectionDao().update(pausedSession); session = pausedSession; navigate("dashboard") } }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.assistant_stop_save)) }
         }
