@@ -30,4 +30,14 @@ class AssistantPdfTextTest {
             wrapAssistantPdfText("First paragraph\n\nSecond paragraph", maxCharacters = 40)
         )
     }
+    @Test
+    fun completedAssistantCheckIsSkippedUnlessRetryWasRequested() {
+        assertTrue(shouldSkipAssistantStep("PASS", retryRequested = false))
+        assertTrue(shouldSkipAssistantStep("SKIPPED", retryRequested = false))
+        assertTrue(shouldSkipAssistantStep("INCONCLUSIVE", retryRequested = false))
+        assertTrue(!shouldSkipAssistantStep("FAIL", retryRequested = false))
+        assertTrue(!shouldSkipAssistantStep("PASS", retryRequested = true))
+        assertTrue(!shouldSkipAssistantStep(null, retryRequested = false))
+    }
+
 }
