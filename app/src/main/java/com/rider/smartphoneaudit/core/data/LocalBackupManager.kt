@@ -87,6 +87,9 @@ object LocalBackupManager {
                 reminder.deviceId in deviceById && sessionById[reminder.inspectionId]?.deviceId == reminder.deviceId
             }.forEach { put(it.toJson()) }
         })
+        listOf("customers", "devices", "sessions", "tests", "repairs", "notes", "reports", "reportFiles", "comparisons", "reminders").forEach { table ->
+            require(root.getJSONArray(table).length() <= MAX_RECORDS_PER_TABLE) { "Too many $table records to export." }
+        }
             root.toString(2).also { require(it.toByteArray(Charsets.UTF_8).size <= 20_000_000) { "Backup file is larger than the 20 MB safety limit." } }
         }
     }
