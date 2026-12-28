@@ -32,6 +32,8 @@ import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -203,8 +205,8 @@ private fun AuditHomeScreen(database: AuditDatabase, navigate: (String) -> Unit)
     val sessions by sessionsFlow.collectAsState(initial = emptyList())
     val records by recordsFlow.collectAsState(initial = emptyList())
     val recordsByInspection = remember(records) { records.groupBy { it.inspectionId } }
-    var selectedHistoryId by remember { mutableStateOf<Long?>(null) }
-    var query by remember { mutableStateOf("") }
+    var selectedHistoryId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var query by rememberSaveable { mutableStateOf("") }
     val shortcuts = listOf(
         AuditShortcut(stringResource(R.string.display_uniformity), stringResource(R.string.display_short_instruction), Icons.Default.DisplaySettings, "display"),
         AuditShortcut(stringResource(R.string.touch_grid_30), stringResource(R.string.touch_grid_short_description), Icons.Default.TouchApp, "touch"),
@@ -304,8 +306,8 @@ private fun AuditHomeScreen(database: AuditDatabase, navigate: (String) -> Unit)
 }
 @Composable
 private fun TestsHubScreen(content: @Composable () -> Unit) {
-    var showDisplay by remember { mutableStateOf(false) }
-    var showTouch by remember { mutableStateOf(false) }
+    var showDisplay by rememberSaveable { mutableStateOf(false) }
+    var showTouch by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { showDisplay = true }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(2.dp)) { Text(stringResource(R.string.display_uniformity)) }
@@ -321,7 +323,7 @@ private fun TestsHubScreen(content: @Composable () -> Unit) {
 private fun DisplayUniformityDialog(onClose: () -> Unit) {
     val colours = listOf(Color.Black, Color.White, Color(0xFFEF4444), Color(0xFF22C55E), Color(0xFF3B82F6))
     val labels = listOf(stringResource(R.string.display_black), stringResource(R.string.display_white), stringResource(R.string.display_red), stringResource(R.string.display_green), stringResource(R.string.display_blue))
-    var index by remember { mutableIntStateOf(0) }
+    var index by rememberSaveable { mutableIntStateOf(0) }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         ImmersiveDialogSystemUi()
         Box(Modifier.fillMaxSize().background(colours[index]).clickable { index = (index + 1) % colours.size }) {
@@ -336,7 +338,7 @@ private fun DisplayUniformityDialog(onClose: () -> Unit) {
 
 @Composable
 private fun TouchGridDialog(onClose: () -> Unit) {
-    var touched by remember { mutableStateOf(setOf<Int>()) }
+    var touched by rememberSaveable(saver = listSaver(save = { it.toList() }, restore = { it.toSet() })) { mutableStateOf(setOf<Int>()) }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         ImmersiveDialogSystemUi()
             Column(Modifier.fillMaxSize().background(Color.Black).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -357,7 +359,7 @@ private fun TouchGridDialog(onClose: () -> Unit) {
 @Composable
 private fun ShortcutTestScreen(testId: String) {
     val context = LocalContext.current
-    var openDialog by remember { mutableStateOf(true) }
+    var openDialog by rememberSaveable { mutableStateOf(true) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             when (testId) {
