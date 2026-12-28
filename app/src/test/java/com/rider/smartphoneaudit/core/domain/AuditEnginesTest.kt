@@ -1,6 +1,7 @@
 package com.rider.smartphoneaudit.core.domain
 
 import com.rider.smartphoneaudit.core.data.AuditTestRecordEntity
+import com.rider.smartphoneaudit.core.data.LocalBackupManager
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -8,6 +9,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AuditEnginesTest {
+    @Test fun reportFileNameValidationAcceptsOnlySafePdfBasenames() {
+        assertTrue(LocalBackupManager.isSafeReportFileName("smartphone-audit-12-1730000000000.pdf"))
+        assertFalse(LocalBackupManager.isSafeReportFileName("../shared_prefs/settings.xml"))
+        assertFalse(LocalBackupManager.isSafeReportFileName("reports/other.pdf"))
+        assertFalse(LocalBackupManager.isSafeReportFileName("report.pdf/../../data"))
+        assertFalse(LocalBackupManager.isSafeReportFileName("report.txt"))
+    }
     @Test fun unavailableHardwareIsNotADeviceFailure() {
         assertEquals(TestStatus.UNAVAILABLE, CapabilityDetectionEngine.classify(false))
     }
