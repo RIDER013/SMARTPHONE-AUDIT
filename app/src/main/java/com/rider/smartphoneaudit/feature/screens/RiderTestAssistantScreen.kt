@@ -49,6 +49,8 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -162,7 +164,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
     var volumeUp by remember { mutableStateOf(false) }
     var volumeDown by remember { mutableStateOf(false) }
     var cameraResult by remember { mutableStateOf(false) }
-    var touchCells by remember { mutableStateOf(setOf<Int>()) }
+    var touchCells by rememberSaveable(saver = listSaver(save = { it.toList() }, restore = { it.toSet() })) { mutableStateOf(setOf<Int>()) }
     var multiTouchDetected by remember { mutableStateOf(false) }
     var showDisplayTest by remember { mutableStateOf(false) }
     var showTouchTest by remember { mutableStateOf(false) }
