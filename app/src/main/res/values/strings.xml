@@ -670,4 +670,11 @@
     <string name="inspection_section_touch">Touch diagnostics</string>
     <string name="backup_pdf_info">PDF files are included in local backups. Saved report files are limited to 12 MB total; the complete backup is limited to 20 MB.</string>
     <string name="dashboard_audit_summary">%1$d saved inspections · %2$d passed · %3$d failed · %4$d skipped</string>
+    <string name="start_camera_preview">Start camera preview</string>
+    <string name="stop_preview">Stop preview</string>
+    <string name="open_fullscreen_touch_grid">Open full-screen Touch Grid (30)</string>
+    <string name="delete_job_confirm_title">Delete job?</string>
+    <string name="delete_job_confirm_body">This permanently deletes the selected service job.</string>
+    <string name="delete_note_confirm_title">Delete note?</string>
+    <string name="delete_note_confirm_body">This permanently deletes the selected technician note.</string>
 </resources>
