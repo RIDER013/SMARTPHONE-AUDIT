@@ -38,12 +38,11 @@ fun DeviceIntelligencePanel(context: Context) {
     val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
     val memory = remember { ActivityManager.MemoryInfo().also { activityManager.getMemoryInfo(it) } }
     val storage = remember { StatFs(Environment.getDataDirectory().path) }
-    val metrics = remember {
-        DisplayMetrics().also {
-            (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(it)
-        }
+    val metrics = remember { context.resources.displayMetrics }
+    val refreshRate = remember {
+        (context.getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager)
+            .getDisplay(android.view.Display.DEFAULT_DISPLAY)?.refreshRate ?: 60f
     }
-    val refreshRate = remember { (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.refreshRate }
     val battery = remember { context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) }
     val batteryManager = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
     val level = battery?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
