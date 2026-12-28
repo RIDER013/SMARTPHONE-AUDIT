@@ -75,6 +75,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.room.withTransaction
 import com.rider.smartphoneaudit.R
 import com.rider.smartphoneaudit.core.data.*
+import com.rider.smartphoneaudit.core.domain.shouldOpenAppSettingsAfterDenial
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collectLatest
