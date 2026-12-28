@@ -26,6 +26,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -94,13 +95,13 @@ fun HardwareInspectionScreen(db: AuditDatabase, context: Context, navigate: (Str
     val settingsFlow = remember(context) { SettingsRepository(context).settings }
     val settings by settingsFlow.collectAsState(initial = AppSettings())
     val feedbackView = LocalView.current
-    var message by remember { mutableStateOf(context.getString(R.string.inspection_not_started)) }
+    var message by rememberSaveable { mutableStateOf(context.getString(R.string.inspection_not_started)) }
     var running by remember { mutableStateOf(false) }
     val availableDevicesFlow = remember(db) { db.deviceDao().observeAll() }
     val availableDevices by availableDevicesFlow.collectAsState(initial = emptyList())
-    var selectedRepairDeviceId by remember { mutableStateOf<Long?>(null) }
-    var devicePickerExpanded by remember { mutableStateOf(false) }
-    var expandedSection by remember { mutableStateOf<String?>( "battery" ) }
+    var selectedRepairDeviceId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var devicePickerExpanded by rememberSaveable { mutableStateOf(false) }
+    var expandedSection by rememberSaveable { mutableStateOf<String?>( "battery" ) }
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -259,7 +260,7 @@ fun HardwareInspectionScreen(db: AuditDatabase, context: Context, navigate: (Str
 fun SmartIntelligenceScreen(db: AuditDatabase, navigate: (String) -> Unit) {
     val sessionsFlow = remember(db) { db.inspectionDao().observeAll() }
     val sessions by sessionsFlow.collectAsState(initial = emptyList())
-    var selected by remember { mutableLongStateOf(0L) }
+    var selected by rememberSaveable { mutableLongStateOf(0L) }
     val resultsFlow = remember(db, selected) { db.auditTestRecordDao().observeForInspection(selected) }
     val results by resultsFlow.collectAsState(initial = emptyList())
     AuditPage(stringResource(R.string.intelligence_title), stringResource(R.string.intelligence_subtitle), navigate) {
