@@ -670,4 +670,11 @@
     <string name="inspection_section_touch">टच जाँच</string>
     <string name="backup_pdf_info">लोकल बैकअप में PDF फाइलें भी शामिल हैं। सेव की गई रिपोर्ट फाइलों की कुल सीमा 12 MB और पूरे बैकअप की सीमा 20 MB है।</string>
     <string name="dashboard_audit_summary">%1$d सहेजे गए निरीक्षण · %2$d सफल · %3$d विफल · %4$d छोड़े गए</string>
+    <string name="start_camera_preview">कैमरा प्रीव्यू शुरू करें</string>
+    <string name="stop_preview">प्रीव्यू रोकें</string>
+    <string name="open_fullscreen_touch_grid">फुल-स्क्रीन टच ग्रिड खोलें (30)</string>
+    <string name="delete_job_confirm_title">जॉब हटाएं?</string>
+    <string name="delete_job_confirm_body">इससे चुना गया सर्विस जॉब स्थायी रूप से हट जाएगा।</string>
+    <string name="delete_note_confirm_title">नोट हटाएं?</string>
+    <string name="delete_note_confirm_body">इससे चुना गया तकनीशियन नोट स्थायी रूप से हट जाएगा।</string>
 </resources>
