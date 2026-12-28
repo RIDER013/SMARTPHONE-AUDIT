@@ -313,7 +313,7 @@ fun RepairIntelligenceWorkflowScreen(db: AuditDatabase, navigate: (String) -> Un
     val before = sessions.firstOrNull { it.id == beforeId }
     val after = sessions.firstOrNull { it.id == afterId }
     val validPair = before != null && after != null && before.id != after.id && before.deviceId == after.deviceId && before.createdAt < after.createdAt
-    LaunchedEffect(resultsReady, beforeId, afterId) {
+    LaunchedEffect(resultsReady, beforeId, afterId, before?.id, after?.id) {
         if (resultsReady && validPair) {
             results = InspectionComparisonEngine.compare(
                 db.auditTestRecordDao().getForInspection(beforeId),
