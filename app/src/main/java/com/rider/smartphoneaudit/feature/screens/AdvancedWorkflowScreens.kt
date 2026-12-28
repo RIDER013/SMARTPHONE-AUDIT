@@ -306,21 +306,32 @@ fun RepairIntelligenceWorkflowScreen(db: AuditDatabase, navigate: (String) -> Un
     var beforeId by rememberSaveable { mutableLongStateOf(0L) }
     var afterId by rememberSaveable { mutableLongStateOf(0L) }
     var results by remember { mutableStateOf<List<ComparisonItem>>(emptyList()) }
+    var resultsReady by rememberSaveable { mutableStateOf(false) }
     var message by rememberSaveable { mutableStateOf(context.getString(R.string.compare_same_device_required)) }
     var daysText by rememberSaveable { mutableStateOf("7") }
     var note by rememberSaveable { mutableStateOf("") }
     val before = sessions.firstOrNull { it.id == beforeId }
     val after = sessions.firstOrNull { it.id == afterId }
     val validPair = before != null && after != null && before.id != after.id && before.deviceId == after.deviceId && before.createdAt < after.createdAt
+    LaunchedEffect(resultsReady, beforeId, afterId) {
+        if (resultsReady && validPair) {
+            results = InspectionComparisonEngine.compare(
+                db.auditTestRecordDao().getForInspection(beforeId),
+                db.auditTestRecordDao().getForInspection(afterId)
+            )
+        } else if (!resultsReady) {
+            results = emptyList()
+        }
+    }
 
     WorkflowPage(stringResource(R.string.repair_intelligence_title), stringResource(R.string.repair_intelligence_subtitle), navigate) {
         Text(stringResource(R.string.compare_select_before), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
         sessions.sortedBy { it.createdAt }.forEach { session ->
-            FilterChip(beforeId == session.id, onClick = { beforeId = session.id; results = emptyList() }, label = { Text(stringResource(R.string.session_button, session.id, session.title)) })
+            FilterChip(beforeId == session.id, onClick = { beforeId = session.id; resultsReady = false; results = emptyList() }, label = { Text(stringResource(R.string.session_button, session.id, session.title)) })
         }
         Text(stringResource(R.string.compare_select_after), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
         sessions.sortedByDescending { it.createdAt }.forEach { session ->
-            FilterChip(afterId == session.id, onClick = { afterId = session.id; results = emptyList() }, label = { Text(stringResource(R.string.session_button, session.id, session.title)) })
+            FilterChip(afterId == session.id, onClick = { afterId = session.id; resultsReady = false; results = emptyList() }, label = { Text(stringResource(R.string.session_button, session.id, session.title)) })
         }
         if (!validPair) Text(stringResource(R.string.compare_same_device_required), color = MaterialTheme.colorScheme.error)
         Button(enabled = validPair, onClick = {
@@ -334,6 +345,7 @@ fun RepairIntelligenceWorkflowScreen(db: AuditDatabase, navigate: (String) -> Un
                 val oldRows = db.auditTestRecordDao().getForInspection(beforeSession.id)
                 val newRows = db.auditTestRecordDao().getForInspection(afterSession.id)
                 results = InspectionComparisonEngine.compare(oldRows, newRows)
+                resultsReady = true
                 val summary = results.groupingBy { it.outcome.name }.eachCount().entries.joinToString { it.key + ":" + it.value }
                 db.comparisonRecordDao().insert(ComparisonRecordEntity(deviceId = beforeSession.deviceId, beforeInspectionId = beforeSession.id, afterInspectionId = afterSession.id, summary = summary))
                 message = context.getString(R.string.compare_saved)
@@ -360,6 +372,7 @@ fun RepairIntelligenceWorkflowScreen(db: AuditDatabase, navigate: (String) -> Un
                 Button(onClick = {
                     beforeId = item.beforeInspectionId
                     afterId = item.afterInspectionId
+                    resultsReady = true
                     scope.launch {
                         results = InspectionComparisonEngine.compare(
                             db.auditTestRecordDao().getForInspection(item.beforeInspectionId),
