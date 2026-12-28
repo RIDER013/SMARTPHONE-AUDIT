@@ -52,6 +52,8 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_2
+          disable-linux-hw-accel: false
+          emulator-boot-timeout: 900
           script: |
             set -euo pipefail
             RELEASE_APK="app/build/outputs/apk/release/app-release.apk"
