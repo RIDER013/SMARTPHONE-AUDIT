@@ -21,5 +21,6 @@ class RepairShopRulesTest {
         }
         assertFalse(isValidRepairStatus("WAITING_FOR_PARTS"))
         assertFalse(isValidRepairStatus(""))
+        assertEquals("CLOSED", nextRepairStatus("UNKNOWN"))
     }
 }
