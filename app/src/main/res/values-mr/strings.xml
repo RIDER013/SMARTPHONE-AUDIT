@@ -705,4 +705,5 @@
     <string name="assistant_vibration_prompt">थोडे कंपन सुरू केले. तुम्हाला जाणवले का?</string>
     <string name="assistant_earpiece_prompt">इअरपीसवर टोन पाठवली. तिथे ऐकू आली का?</string>
     <string name="assistant_speaker_prompt">लाउडस्पीकरवर टोन वाजवली. ऐकू आली का?</string>
+    <string name="assistant_full_audit_title">संपूर्ण ऑडिट · %1$s</string>
 </resources>
