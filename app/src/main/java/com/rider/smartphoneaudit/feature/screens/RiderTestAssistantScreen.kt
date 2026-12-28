@@ -769,14 +769,20 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
                         }
                     } finally {
                         if (current.id == "audio.earpiece") {
-                            if (Build.VERSION.SDK_INT >= 31) {
-                                if (oldCommunicationDevice != null) audio.setCommunicationDevice(oldCommunicationDevice)
-                                else audio.clearCommunicationDevice()
-                            } else {
-                                @Suppress("DEPRECATION")
-                                audio.isSpeakerphoneOn = oldSpeaker
+                            try {
+                                if (Build.VERSION.SDK_INT >= 31) {
+                                    runCatching {
+                                        if (oldCommunicationDevice != null) audio.setCommunicationDevice(oldCommunicationDevice)
+                                        else audio.clearCommunicationDevice()
+                                    }
+                                } else {
+                                    @Suppress("DEPRECATION")
+                                    runCatching { audio.isSpeakerphoneOn = oldSpeaker }
+                                }
+                            } finally {
+                                // Always attempt mode restoration even if route restoration is rejected.
+                                runCatching { audio.mode = oldMode }
                             }
-                            audio.mode = oldMode
                         }
                     }
                     hardwareReady = false
