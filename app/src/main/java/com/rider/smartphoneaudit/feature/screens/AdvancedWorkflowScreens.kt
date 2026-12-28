@@ -25,6 +25,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
@@ -85,15 +86,20 @@ fun DevicePassportWorkflowScreen(db: AuditDatabase, context: Context, navigate: 
     val devices by devicesFlow.collectAsState(initial = emptyList())
     val history by historyFlow.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
-    var selectedId by remember { mutableLongStateOf(0L) }
-    var includeIds by remember { mutableStateOf(false) }
-    var includeNotes by remember { mutableStateOf(false) }
-    var includeMeasurements by remember { mutableStateOf(true) }
-    var reference by remember { mutableStateOf("") }
-    var qrPayload by remember { mutableStateOf("") }
+    var selectedId by rememberSaveable { mutableLongStateOf(0L) }
+    var includeIds by rememberSaveable { mutableStateOf(false) }
+    var includeNotes by rememberSaveable { mutableStateOf(false) }
+    var includeMeasurements by rememberSaveable { mutableStateOf(true) }
+    var reference by rememberSaveable { mutableStateOf("") }
+    var qrPayload by rememberSaveable { mutableStateOf("") }
     var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var preview by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf(context.getString(R.string.passport_choose_session)) }
+    var preview by rememberSaveable { mutableStateOf(false) }
+    var message by rememberSaveable { mutableStateOf(context.getString(R.string.passport_choose_session)) }
+    LaunchedEffect(qrPayload) {
+        if (qrPayload.isNotBlank() && qrBitmap == null) {
+            qrBitmap = withContext(Dispatchers.Default) { makePassportQr(qrPayload) }
+        }
+    }
     val session = sessions.firstOrNull { it.id == selectedId }
     val device = devices.firstOrNull { it.id == session?.deviceId }
     val recordsFlow = remember(db, selectedId) { db.auditTestRecordDao().observeForInspection(selectedId) }
@@ -297,12 +303,12 @@ fun RepairIntelligenceWorkflowScreen(db: AuditDatabase, navigate: (String) -> Un
     val allTestRecords by allTestRecordsFlow.collectAsState(initial = emptyList())
     val reminders by remindersFlow.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
-    var beforeId by remember { mutableLongStateOf(0L) }
-    var afterId by remember { mutableLongStateOf(0L) }
-    var results by remember { mutableStateOf<List<ComparisonItem>>(emptyList()) }
-    var message by remember { mutableStateOf(context.getString(R.string.compare_same_device_required)) }
-    var daysText by remember { mutableStateOf("7") }
-    var note by remember { mutableStateOf("") }
+    var beforeId by rememberSaveable { mutableLongStateOf(0L) }
+    var afterId by rememberSaveable { mutableLongStateOf(0L) }
+    var results by rememberSaveable { mutableStateOf<List<ComparisonItem>>(emptyList()) }
+    var message by rememberSaveable { mutableStateOf(context.getString(R.string.compare_same_device_required)) }
+    var daysText by rememberSaveable { mutableStateOf("7") }
+    var note by rememberSaveable { mutableStateOf("") }
     val before = sessions.firstOrNull { it.id == beforeId }
     val after = sessions.firstOrNull { it.id == afterId }
     val validPair = before != null && after != null && before.id != after.id && before.deviceId == after.deviceId && before.createdAt < after.createdAt
