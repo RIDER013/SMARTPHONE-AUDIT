@@ -125,6 +125,15 @@ fun auditText(value: String): String = when (value) {
         "Delete device and linked records?" -> stringResource(R.string.delete_device_title)
         "This removes the device, its inspection sessions and test results, repair jobs and linked technician notes." -> stringResource(R.string.delete_device_body)
         "Delete device" -> stringResource(R.string.delete_device)
+        "Start camera preview" -> stringResource(R.string.start_camera_preview)
+        "Stop preview" -> stringResource(R.string.stop_preview)
+        "Open full-screen Touch Grid (30)" -> stringResource(R.string.open_fullscreen_touch_grid)
+        "Delete job?" -> stringResource(R.string.delete_job_confirm_title)
+        "This permanently deletes the selected service job." -> stringResource(R.string.delete_job_confirm_body)
+        "Delete job" -> stringResource(R.string.delete_job)
+        "Delete note?" -> stringResource(R.string.delete_note_confirm_title)
+        "This permanently deletes the selected technician note." -> stringResource(R.string.delete_note_confirm_body)
+        "Delete note" -> stringResource(R.string.delete_note)
 
         "Latest result" -> stringResource(R.string.latest_result)
     else -> value
