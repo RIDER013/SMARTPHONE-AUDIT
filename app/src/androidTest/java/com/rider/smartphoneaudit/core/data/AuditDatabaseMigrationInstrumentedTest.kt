@@ -1,11 +1,11 @@
 package com.rider.smartphoneaudit.core.data
 
+import androidx.room.Room
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Test
 import java.util.UUID
 
@@ -71,7 +71,20 @@ class AuditDatabaseMigrationInstrumentedTest {
                 assertEquals(2L, cursor.getLong(1))
                 assertEquals("Legacy inspection", cursor.getString(2))
             }
-            assertNotNull(db)
+            db.execSQL("PRAGMA user_version = 4")
+            helper.close()
+            val migratedRoomDatabase = Room.databaseBuilder(context, AuditDatabase::class.java, databaseName)
+                .addMigrations(AuditDatabase.MIGRATION_1_2, AuditDatabase.MIGRATION_2_3, AuditDatabase.MIGRATION_3_4)
+                .build()
+            try {
+                val validatedDatabase = migratedRoomDatabase.openHelper.writableDatabase
+                validatedDatabase.query("SELECT name FROM customers WHERE id = 1").use { cursor ->
+                    assertEquals(true, cursor.moveToFirst())
+                    assertEquals("Legacy customer", cursor.getString(0))
+                }
+            } finally {
+                migratedRoomDatabase.close()
+            }
         } finally {
             helper.close()
             context.deleteDatabase(databaseName)
