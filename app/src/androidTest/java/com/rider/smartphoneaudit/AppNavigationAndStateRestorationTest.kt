@@ -6,6 +6,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -81,7 +82,11 @@ class AppNavigationAndStateRestorationTest {
         routes.forEach { (buttonLabel, screenTitle) ->
             composeRule.onNodeWithText(activity.getString(buttonLabel)).performClick()
             composeRule.waitForIdle()
-            composeRule.onNodeWithText(activity.getString(screenTitle)).assertExists()
+            if (screenTitle == R.string.core_engines_title) {
+                composeRule.onNodeWithTag("core_engines_screen").assertExists()
+            } else {
+                composeRule.onNodeWithText(activity.getString(screenTitle)).assertExists()
+            }
             composeRule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
             composeRule.waitForIdle()
             composeRule.onNodeWithText(activity.getString(R.string.run_full_audit)).assertExists()
