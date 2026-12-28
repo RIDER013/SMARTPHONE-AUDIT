@@ -303,6 +303,7 @@ object LocalBackupManager {
         val sessionIds = sessionById.keys
         require(devices.all { it.customerId == null || it.customerId in customerIds }) { "A device references a missing customer." }
         require(sessions.all { it.deviceId in deviceIds }) { "An inspection references a missing device." }
+        require(sessions.all { it.assistantIndex >= 0 }) { "An inspection contains a negative assistant progress index." }
         require(tests.all { it.inspectionId in sessionIds }) { "A test result references a missing inspection." }
         require(repairs.all { it.deviceId in deviceIds && (it.customerId == null || it.customerId in customerIds) &&
             (it.inspectionId == null || (it.inspectionId in sessionIds && sessionById.getValue(it.inspectionId).deviceId == it.deviceId)) }) {
@@ -311,6 +312,10 @@ object LocalBackupManager {
         require(notes.all { (it.customerId == null || it.customerId in customerIds) && (it.deviceId == null || it.deviceId in deviceIds) }) {
             "A technician note references a missing customer or device."
         }
+        require(notes.all { note ->
+            val linkedCustomerId = note.deviceId?.let { deviceById[it]?.customerId }
+            linkedCustomerId == null || note.customerId == null || linkedCustomerId == note.customerId
+        }) { "A technician note links a device to a different customer." }
         require(reports.all { it.inspectionId in sessionIds }) { "A report references a missing inspection." }
         require(comparisons.all { it.deviceId in deviceIds && it.beforeInspectionId in sessionIds && it.afterInspectionId in sessionIds &&
             sessionById.getValue(it.beforeInspectionId).deviceId == it.deviceId && sessionById.getValue(it.afterInspectionId).deviceId == it.deviceId }) {
