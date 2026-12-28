@@ -20,6 +20,7 @@ object LocalBackupManager {
             fileName.dropLast(4).all { it.isLetterOrDigit() || it == '-' || it == '_' }
 
     suspend fun exportJson(database: AuditDatabase): String = withContext(Dispatchers.IO) {
+        database.withTransaction {
         val root = JSONObject()
             .put("format", FORMAT)
             .put("schemaVersion", VERSION)
@@ -69,6 +70,8 @@ object LocalBackupManager {
         root.toString(2)
     }
 
+        }
+    }
     suspend fun restoreJson(database: AuditDatabase, json: String, mode: BackupRestoreMode): BackupRestoreResult = withContext(Dispatchers.IO) {
         val backup = validateAndParse(json)
         database.withTransaction {
