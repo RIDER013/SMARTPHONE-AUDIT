@@ -48,7 +48,7 @@ fun LocalBackupControls(database: AuditDatabase, context: Context) {
                     String(bytes, Charsets.UTF_8)
                 }
                 val result = LocalBackupManager.restoreJson(database, json, restoreMode, File(context.filesDir, "reports"))
-                status = context.getString(R.string.restore_complete, context.getString(if (restoreMode == BackupRestoreMode.MERGE) R.string.merge else R.string.replace), result.customers, result.devices, result.sessions, result.tests, result.repairs, result.notes)
+                status = context.getString(R.string.restore_complete, context.getString(if (restoreMode == BackupRestoreMode.MERGE) R.string.merge else R.string.replace), result.customers, result.devices, result.sessions, result.tests, result.repairs, result.notes, result.reports, result.comparisons, result.reminders)
             } catch (error: Exception) {
                 status = context.getString(R.string.restore_rejected, error.localizedMessage ?: context.getString(R.string.invalid_backup_file))
             } finally { busy = false }
@@ -84,6 +84,7 @@ fun LocalBackupControls(database: AuditDatabase, context: Context) {
             Button(enabled = !busy, onClick = { createBackup.launch("smartphone-audit-backup.json") }, modifier = Modifier.fillMaxWidth()) {
                 Text(if (busy) "Working…" else "Export local backup")
             }
+            Text(stringResource(R.string.backup_pdf_info), style = MaterialTheme.typography.bodySmall)
             Text(auditText("Restore behaviour"), style = MaterialTheme.typography.titleMedium)
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 RadioButton(selected = mode == BackupRestoreMode.MERGE, onClick = { mode = BackupRestoreMode.MERGE }, enabled = !busy)
