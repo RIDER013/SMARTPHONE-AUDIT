@@ -104,7 +104,7 @@ Keep `keystore.properties`, `.jks`, and `.keystore` files private. They are excl
 
 ## 9. Continuous integration
 
-GitHub Actions uses the checked-in Gradle Wrapper to run unit tests and assemble exactly two APKs: Debug and minified Release. The Release APK is signed (private release key when configured, otherwise the debug signing fallback). CI verifies the APK signature and checks the package ID, min SDK 24, and target SDK 36 before uploading both APK artifacts. CI does not prove camera, microphone, sensor, torch, or other physical-device behaviour; verify those workflows on representative Android devices before distribution.
+GitHub Actions uses the checked-in Gradle Wrapper to run unit tests, assemble exactly two APKs (Debug and minified Release), verify the Release APK signature and package metadata, and start an API 35 x86_64 emulator with KVM acceleration. The emulator workflow installs, launches, checks the process for, and uninstalls both APK variants. CI then packages the Git-tracked source tree as a ZIP and uploads three artifacts: source ZIP, Debug APK, and minified Release APK. The Release APK uses a private release key only when a valid root-level `keystore.properties` is configured; otherwise it uses the temporary debug-signing fallback and is not a permanent marketplace signing identity. Emulator checks do not prove camera, microphone, sensor, torch, or other physical-device behaviour; verify those workflows on representative Android devices before distribution.
 
 ## 10. Marketplace packaging checklist
 
