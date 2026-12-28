@@ -30,6 +30,7 @@ private val SquareShapes = Shapes(
 @Composable
 internal fun resolveDarkTheme(themeMode: String, systemDark: Boolean): Boolean = when (themeMode) { "LIGHT" -> false; "DARK" -> true; else -> systemDark }
 
+@Composable
 fun SmartphoneAuditTheme(themeMode: String = "DARK", content: @Composable () -> Unit) {
     val dark = resolveDarkTheme(themeMode, isSystemInDarkTheme())
     MaterialTheme(colorScheme = if (dark) RiderDark else RiderLight, shapes = SquareShapes, content = content)
