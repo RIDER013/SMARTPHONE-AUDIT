@@ -31,6 +31,13 @@ import java.io.File
 import java.text.DateFormat
 import java.util.Date
 
+private fun deletePassportReportFile(context: Context, fileName: String) {
+    if (!LocalBackupManager.isSafeReportFileName(fileName)) return
+    val reportsDirectory = File(context.filesDir, "reports").canonicalFile
+    val reportFile = File(reportsDirectory, fileName).canonicalFile
+    if (reportFile.parentFile == reportsDirectory) reportFile.delete()
+}
+
 private fun repairResultStatusLabel(status: String): String = when (status.uppercase()) {
     "PASS", "MEASURED", "GUIDED" -> "Passed / recorded"
     "FAIL", "FAILED", "CRITICAL" -> "Failed"
@@ -134,7 +141,7 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
                                 db.inspectionDao().getForDevice(device.id).forEach { session ->
                                     db.auditTestRecordDao().deleteForInspection(session.id)
                                     db.reportRecordDao().getForInspection(session.id).forEach { report ->
-                                        java.io.File(context.filesDir, "reports/${report.fileName}").delete()
+                                        deletePassportReportFile(context, report.fileName)
                                     }
                                     db.reportRecordDao().deleteForInspection(session.id)
                                     db.retestReminderDao().deleteForInspection(session.id)
@@ -177,7 +184,7 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
                             db.inspectionDao().getForDevice(device.id).forEach { session ->
                                 db.auditTestRecordDao().deleteForInspection(session.id)
                                 db.reportRecordDao().getForInspection(session.id).forEach { report ->
-                                    java.io.File(context.filesDir, "reports/${report.fileName}").delete()
+                                    deletePassportReportFile(context, report.fileName)
                                 }
                                 db.reportRecordDao().deleteForInspection(session.id)
                                 db.retestReminderDao().deleteForInspection(session.id)
@@ -554,7 +561,8 @@ private suspend fun shareRepairJobReport(context: Context, db: AuditDatabase, jo
         y += 17f
     }
     pdf.finishPage(page)
-    val outputFile = File(context.cacheDir, "repair-job-${job.id}.pdf")
+    val reportDirectory = File(context.cacheDir, "reports").apply { mkdirs() }
+    val outputFile = File(reportDirectory, "repair-job-${job.id}.pdf")
     try { outputFile.outputStream().use { pdf.writeTo(it) } } finally { pdf.close() }
     outputFile
     }
