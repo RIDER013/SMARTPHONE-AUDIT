@@ -194,7 +194,7 @@
     <string name="transform_detected">पैन / पिंच / रोटेट जेस्चर पहचाना गया।</string>
     <string name="try_transform_gesture">उंगलियों को चलाकर, पिंच आणि रोटेट करके देखें।</string>
     <string name="backup_status_initial">ग्राहक, डिव्हाइस, तपासणी, चाचण्या, दुरुस्ती आणि तंत्रज्ञांच्या टिपांच्या सर्व स्थानिक नोंदींचा बॅकअप घ्या.</string>
-    <string name="restore_complete">%1$s पुनर्संचयित पूर्ण: %2$d ग्राहक, %3$d डिव्हाइसेस, %4$d तपासण्या, %5$d चाचणी निकाल, %6$d दुरुस्तीची कामे आणि %7$d टिपा.</string>
+    <string name="restore_complete">%1$s पुनर्संचयित पूर्ण: %2$d ग्राहक, %3$d डिव्हाइसेस, %4$d तपासण्या, %5$d चाचणी निकाल, %6$d दुरुस्तीची कामे, %7$d टिपा, %8$d PDF अहवाल, %9$d तुलना आणि %10$d स्मरणपत्रे.</string>
     <string name="restore_rejected">पुनर्संचयित नाकारले; विद्यमान नोंदी अंशतः आयात केलेल्या नाहीत. %1$s</string>
     <string name="invalid_backup_file">अमान्य बैकअप फाइल।</string>
     <string name="backup_exported">बैकअप यशस्वीरित्या निर्यात हुआ। फाइल सुरक्षित ठेवा।</string>
@@ -668,4 +668,5 @@
     <string name="inspection_section_connectivity">कनेक्टिव्हिटी तपासणी</string>
     <string name="inspection_section_camera_mic">कॅमेरा आणि मायक्रोफोन</string>
     <string name="inspection_section_touch">टच तपासणी</string>
+    <string name="backup_pdf_info">लोकल बॅकअपमध्ये PDF फाइल्सही समाविष्ट आहेत. सेव्ह केलेल्या रिपोर्ट फाइल्सची एकूण मर्यादा 12 MB आणि संपूर्ण बॅकअपची मर्यादा 20 MB आहे.</string>
 </resources>
