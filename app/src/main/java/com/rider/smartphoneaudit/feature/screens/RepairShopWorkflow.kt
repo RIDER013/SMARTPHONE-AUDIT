@@ -135,13 +135,14 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
                 val customer = pendingDeleteCustomer
                 if (customer != null) scope.launch {
                     try {
+                        val reportFilesToDelete = mutableListOf<String>()
                         db.withTransaction {
                             val linkedDevices = db.deviceDao().getForCustomer(customer.id)
                             linkedDevices.forEach { device ->
                                 db.inspectionDao().getForDevice(device.id).forEach { session ->
                                     db.auditTestRecordDao().deleteForInspection(session.id)
                                     db.reportRecordDao().getForInspection(session.id).forEach { report ->
-                                        deletePassportReportFile(context, report.fileName)
+                                        reportFilesToDelete += report.fileName
                                     }
                                     db.reportRecordDao().deleteForInspection(session.id)
                                     db.retestReminderDao().deleteForInspection(session.id)
@@ -153,9 +154,11 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
                                 db.inspectionDao().deleteForDevice(device.id)
                                 db.deviceDao().deleteById(device.id)
                             }
+                            db.repairRecordDao().deleteForCustomer(customer.id)
                             db.technicianNoteDao().deleteForCustomer(customer.id)
                             db.customerDao().deleteById(customer.id)
                         }
+                        reportFilesToDelete.forEach { deletePassportReportFile(context, it) }
                         if (selectedCustomerId == customer.id) {
                             selectedCustomerId = null
                             selectedDeviceId = null
@@ -180,11 +183,12 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
                 val device = pendingDeleteDevice
                 if (device != null) scope.launch {
                     try {
+                        val reportFilesToDelete = mutableListOf<String>()
                         db.withTransaction {
                             db.inspectionDao().getForDevice(device.id).forEach { session ->
                                 db.auditTestRecordDao().deleteForInspection(session.id)
                                 db.reportRecordDao().getForInspection(session.id).forEach { report ->
-                                    deletePassportReportFile(context, report.fileName)
+                                    reportFilesToDelete += report.fileName
                                 }
                                 db.reportRecordDao().deleteForInspection(session.id)
                                 db.retestReminderDao().deleteForInspection(session.id)
@@ -196,6 +200,7 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
                             db.inspectionDao().deleteForDevice(device.id)
                             db.deviceDao().deleteById(device.id)
                         }
+                        reportFilesToDelete.forEach { deletePassportReportFile(context, it) }
                         if (selectedDeviceId == device.id) selectedDeviceId = null
                         message = context.getString(R.string.device_records_deleted)
                     } catch (error: Exception) {
