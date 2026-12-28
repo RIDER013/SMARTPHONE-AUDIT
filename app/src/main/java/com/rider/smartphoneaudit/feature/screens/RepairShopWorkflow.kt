@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.room.withTransaction
 import com.rider.smartphoneaudit.core.data.*
+import com.rider.smartphoneaudit.core.domain.isValidRepairLink
 import com.rider.smartphoneaudit.core.domain.nextRepairStatus
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
@@ -418,12 +419,12 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
                                     ?: error("The selected customer no longer exists.")
                                 val currentDevice = db.deviceDao().getById(deviceId)
                                     ?: error("The selected device no longer exists.")
-                                require(currentDevice.customerId == currentCustomer.id) {
-                                    "The selected device is not linked to the selected customer."
-                                }
                                 val currentInspection = linkedSessionId?.let { db.inspectionDao().getById(it) }
-                                require(linkedSessionId == null || currentInspection?.deviceId == currentDevice.id) {
-                                    "The linked inspection does not belong to the selected device."
+                                require(linkedSessionId == null || currentInspection != null) {
+                                    "The linked inspection no longer exists."
+                                }
+                                require(isValidRepairLink(currentCustomer.id, currentDevice.customerId, currentDevice.id, currentInspection?.deviceId)) {
+                                    "The selected device or linked inspection does not belong to the selected customer and device."
                                 }
                                 db.repairRecordDao().insert(
                                     RepairRecordEntity(
@@ -522,7 +523,7 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
                             if (deviceId != null) {
                                 val device = db.deviceDao().getById(deviceId)
                                     ?: error("The selected device no longer exists.")
-                                require(device.customerId == customer.id) {
+                                require(isValidRepairLink(customer.id, device.customerId, device.id, null)) {
                                     "The selected device is not linked to the selected customer."
                                 }
                             }
