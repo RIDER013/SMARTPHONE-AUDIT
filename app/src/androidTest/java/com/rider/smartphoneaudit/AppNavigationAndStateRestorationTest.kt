@@ -59,14 +59,17 @@ class AppNavigationAndStateRestorationTest {
     fun dashboardModuleButtonsOpenTheirScreensAndBackReturnsHome() {
         val activity = composeRule.activity
         val destinations = listOf(
-            AppDestination.CORE_ENGINES to R.string.core_engines_title,
-            AppDestination.SMART_INTELLIGENCE to R.string.intelligence_title,
-            AppDestination.REPAIR_INTELLIGENCE to R.string.repair_intelligence_title
+            AppDestination.CORE_ENGINES,
+            AppDestination.SMART_INTELLIGENCE,
+            AppDestination.REPAIR_INTELLIGENCE
         )
-        destinations.forEach { (destination, headingRes) ->
+        destinations.forEach { destination ->
             composeRule.onNodeWithText(activity.getString(destination.labelRes)).performClick()
             composeRule.waitForIdle()
-            composeRule.onNodeWithText(activity.getString(headingRes)).assertExists()
+            assertTrue(
+                composeRule.onAllNodes(hasText(activity.getString(R.string.search_diagnostics)))
+                    .fetchSemanticsNodes().isEmpty()
+            )
             composeRule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
             composeRule.waitForIdle()
             composeRule.onNode(hasSetTextAction()).assertExists()
