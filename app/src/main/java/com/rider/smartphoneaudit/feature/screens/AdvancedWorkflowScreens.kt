@@ -221,7 +221,7 @@ private fun passportStatus(context: Context, status: String) = when (status.uppe
     else -> context.getString(R.string.pdf_report_inconclusive)
 }
 
-private fun makePassportQr(payload: String): Bitmap? = runCatching {
+internal fun makePassportQr(payload: String): Bitmap? = runCatching {
     val matrix = MultiFormatWriter().encode(payload, BarcodeFormat.QR_CODE, 320, 320, mapOf(EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M))
     Bitmap.createBitmap(matrix.width, matrix.height, Bitmap.Config.ARGB_8888).also { bitmap ->
         val pixels = IntArray(matrix.width * matrix.height) { index ->
@@ -275,7 +275,7 @@ internal fun wrapPassportPdfLine(raw: String, paint: Paint, maxWidth: Float): Li
     return lines
 }
 
-private fun renderPassportPdf(
+internal fun renderPassportPdf(
     context: Context, pdf: PdfDocument, file: File, session: InspectionSessionEntity, device: DeviceEntity?,
     records: List<AuditTestRecordEntity>, reference: String, qrPayload: String, appVersion: String,
     includeIds: Boolean, includeNotes: Boolean, includeMeasurements: Boolean, qr: Bitmap?
