@@ -23,4 +23,18 @@ class RepairShopRulesTest {
         assertFalse(isValidRepairStatus(""))
         assertEquals("CLOSED", nextRepairStatus("UNKNOWN"))
     }
+
+    @Test
+    fun repairLinkRequiresDeviceToBelongToSelectedCustomer() {
+        assertTrue(isValidRepairLink(10L, 10L, 20L, null))
+        assertFalse(isValidRepairLink(10L, 11L, 20L, null))
+        assertFalse(isValidRepairLink(10L, null, 20L, null))
+    }
+
+    @Test
+    fun linkedInspectionMustBelongToSelectedDevice() {
+        assertTrue(isValidRepairLink(10L, 10L, 20L, 20L))
+        assertFalse(isValidRepairLink(10L, 10L, 20L, 21L))
+    }
+
 }
