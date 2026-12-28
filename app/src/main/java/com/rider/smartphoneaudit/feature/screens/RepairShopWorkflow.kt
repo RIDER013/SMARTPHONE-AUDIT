@@ -15,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -62,31 +63,31 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
     val repairs by repairsFlow.collectAsState(initial = emptyList())
     val notes by notesFlow.collectAsState(initial = emptyList())
 
-    var customerName by remember { mutableStateOf("") }
-    var customerPhone by remember { mutableStateOf("") }
-    var editCustomerName by remember { mutableStateOf("") }
-    var editCustomerPhone by remember { mutableStateOf("") }
-    var customerSearch by remember { mutableStateOf("") }
-    var deviceSearch by remember { mutableStateOf("") }
-    var sessionStatusFilter by remember { mutableStateOf("ALL") }
-    var selectedCustomerId by remember { mutableStateOf<Long?>(null) }
-    var selectedDeviceId by remember { mutableStateOf<Long?>(null) }
-    var manufacturer by remember { mutableStateOf(Build.MANUFACTURER.orEmpty()) }
-    var model by remember { mutableStateOf("") }
-    var deviceLabel by remember { mutableStateOf("") }
-    var editDeviceLabel by remember { mutableStateOf("") }
-    var jobTitle by remember { mutableStateOf("") }
-    var reportedIssue by remember { mutableStateOf("") }
-    var technician by remember { mutableStateOf("") }
-    var workSummary by remember { mutableStateOf("") }
-    var serviceNotes by remember { mutableStateOf("") }
-    var linkedSessionId by remember { mutableStateOf<Long?>(null) }
+    var customerName by rememberSaveable { mutableStateOf("") }
+    var customerPhone by rememberSaveable { mutableStateOf("") }
+    var editCustomerName by rememberSaveable { mutableStateOf("") }
+    var editCustomerPhone by rememberSaveable { mutableStateOf("") }
+    var customerSearch by rememberSaveable { mutableStateOf("") }
+    var deviceSearch by rememberSaveable { mutableStateOf("") }
+    var sessionStatusFilter by rememberSaveable { mutableStateOf("ALL") }
+    var selectedCustomerId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var selectedDeviceId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var manufacturer by rememberSaveable { mutableStateOf(Build.MANUFACTURER.orEmpty()) }
+    var model by rememberSaveable { mutableStateOf("") }
+    var deviceLabel by rememberSaveable { mutableStateOf("") }
+    var editDeviceLabel by rememberSaveable { mutableStateOf("") }
+    var jobTitle by rememberSaveable { mutableStateOf("") }
+    var reportedIssue by rememberSaveable { mutableStateOf("") }
+    var technician by rememberSaveable { mutableStateOf("") }
+    var workSummary by rememberSaveable { mutableStateOf("") }
+    var serviceNotes by rememberSaveable { mutableStateOf("") }
+    var linkedSessionId by rememberSaveable { mutableStateOf<Long?>(null) }
     var sessionMenu by remember { mutableStateOf(false) }
     var technicianProfileMenu by remember { mutableStateOf(false) }
-    var noteText by remember { mutableStateOf("") }
-    var jobSearch by remember { mutableStateOf("") }
-    var jobStatusFilter by remember { mutableStateOf("ALL") }
-    var message by remember { mutableStateOf(context.getString(R.string.shop_initial_message)) }
+    var noteText by rememberSaveable { mutableStateOf("") }
+    var jobSearch by rememberSaveable { mutableStateOf("") }
+    var jobStatusFilter by rememberSaveable { mutableStateOf("ALL") }
+    var message by rememberSaveable { mutableStateOf(context.getString(R.string.shop_initial_message)) }
     var pendingDeleteCustomer by remember { mutableStateOf<CustomerEntity?>(null) }
     var pendingDeleteDevice by remember { mutableStateOf<DeviceEntity?>(null) }
     var pendingDeleteJob by remember { mutableStateOf<RepairRecordEntity?>(null) }
@@ -435,9 +436,9 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
             items(visibleJobs, key = { it.id }) { job ->
             val customer = job.customerId?.let { customerById[it] }
             val device = deviceById[job.deviceId]
-            var editedSummary by remember(job.id, job.workSummary) { mutableStateOf(job.workSummary) }
-            var editedTechnician by remember(job.id, job.technician) { mutableStateOf(job.technician) }
-            var editedNotes by remember(job.id, job.notes) { mutableStateOf(job.notes) }
+            var editedSummary by rememberSaveable(job.id, job.workSummary) { mutableStateOf(job.workSummary) }
+            var editedTechnician by rememberSaveable(job.id, job.technician) { mutableStateOf(job.technician) }
+            var editedNotes by rememberSaveable(job.id, job.notes) { mutableStateOf(job.notes) }
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text(job.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
