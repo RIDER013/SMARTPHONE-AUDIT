@@ -77,18 +77,20 @@ private fun CameraDiagnosticCard(context: Context) {
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
     var lensFacing by remember { mutableIntStateOf(CameraSelector.LENS_FACING_BACK) }
     var cameraTestActive by remember { mutableStateOf(false) }
-    var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
     var status by remember { mutableStateOf(context.getString(R.string.camera_test_not_run)) }
     val previewView = remember { PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }
 
     DisposableEffect(granted, lensFacing, lifecycleOwner, cameraTestActive) {
+        var active = true
+        var boundProvider: ProcessCameraProvider? = null
         if (granted && cameraTestActive) {
             val future = ProcessCameraProvider.getInstance(context)
             future.addListener({
+                if (!active) return@addListener
                 try {
                     val provider = future.get()
-                    cameraProvider = provider
+                    boundProvider = provider
                     val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
                     val capture = ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build()
                     val selector = CameraSelector.Builder().requireLensFacing(lensFacing).build()
@@ -97,13 +99,16 @@ private fun CameraDiagnosticCard(context: Context) {
                     imageCapture = capture
                     status = if (lensFacing == CameraSelector.LENS_FACING_FRONT) context.getString(R.string.front_camera_active) else context.getString(R.string.rear_camera_active)
                 } catch (error: Exception) {
-                    status = context.getString(R.string.camera_unavailable, error.localizedMessage ?: context.getString(R.string.device_permission_restriction))
-                    imageCapture = null
+                    if (active) {
+                        status = context.getString(R.string.camera_unavailable, error.localizedMessage ?: context.getString(R.string.device_permission_restriction))
+                        imageCapture = null
+                    }
                 }
             }, ContextCompat.getMainExecutor(context))
         }
         onDispose {
-            cameraProvider?.unbindAll()
+            active = false
+            boundProvider?.unbindAll()
             imageCapture = null
         }
     }
