@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
@@ -59,8 +60,8 @@ private fun InspectionSection(title: String, expanded: Boolean, onToggle: () -> 
 }
 
 @Composable
-private fun AuditPage(title: String, subtitle: String, navigate: (String) -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+private fun AuditPage(title: String, subtitle: String, navigate: (String) -> Unit, testTag: String? = null, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp).then(if (testTag != null) Modifier.testTag(testTag) else Modifier), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(stringResource(R.string.app_name), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         Text(auditText(title), modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Text(auditText(subtitle), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -82,7 +83,7 @@ private fun AuditCard(title: String, body: String, trailing: (@Composable () -> 
 
 @Composable
 fun CoreEnginesScreen(db: AuditDatabase, navigate: (String) -> Unit) {
-    AuditPage(stringResource(R.string.core_engines_title), stringResource(R.string.core_engines_subtitle), navigate) {
+    AuditPage(stringResource(R.string.core_engines_title), stringResource(R.string.core_engines_subtitle), navigate, testTag = "core_engines_screen") {
         DeviceIntelligencePanel(LocalContext.current)
     }
 }
