@@ -4,6 +4,7 @@ import com.rider.smartphoneaudit.R
 
 import android.content.Context
 import android.net.Uri
+import java.io.File
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -46,7 +47,7 @@ fun LocalBackupControls(database: AuditDatabase, context: Context) {
                     } ?: error("Could not open the selected backup file.")
                     String(bytes, Charsets.UTF_8)
                 }
-                val result = LocalBackupManager.restoreJson(database, json, restoreMode)
+                val result = LocalBackupManager.restoreJson(database, json, restoreMode, File(context.filesDir, "reports"))
                 status = context.getString(R.string.restore_complete, context.getString(if (restoreMode == BackupRestoreMode.MERGE) R.string.merge else R.string.replace), result.customers, result.devices, result.sessions, result.tests, result.repairs, result.notes)
             } catch (error: Exception) {
                 status = context.getString(R.string.restore_rejected, error.localizedMessage ?: context.getString(R.string.invalid_backup_file))
@@ -58,7 +59,7 @@ fun LocalBackupControls(database: AuditDatabase, context: Context) {
         if (uri != null) scope.launch {
             busy = true
             try {
-                val json = LocalBackupManager.exportJson(database)
+                val json = LocalBackupManager.exportJson(database, File(context.filesDir, "reports"))
                 withContext(Dispatchers.IO) {
                     context.contentResolver.openOutputStream(uri, "w")?.use { it.write(json.toByteArray(Charsets.UTF_8)) }
                         ?: error("Could not write to the selected backup location.")
