@@ -1,6 +1,9 @@
 package com.rider.smartphoneaudit.core.data
 
+import android.util.Base64
 import androidx.room.withTransaction
+import java.io.File
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -8,18 +11,19 @@ import org.json.JSONObject
 
 enum class BackupRestoreMode { MERGE, REPLACE }
 
-data class BackupRestoreResult(val customers: Int, val devices: Int, val sessions: Int, val tests: Int, val repairs: Int, val notes: Int)
+data class BackupRestoreResult(val customers: Int, val devices: Int, val sessions: Int, val tests: Int, val repairs: Int, val notes: Int, val reports: Int = 0, val comparisons: Int = 0, val reminders: Int = 0)
 
 object LocalBackupManager {
     private const val FORMAT = "com.rider.smartphoneaudit.local-backup"
-    private const val VERSION = 2
+    private const val VERSION = 3
     private const val MAX_RECORDS_PER_TABLE = 20000
+    private const val MAX_REPORT_BYTES_TOTAL = 12_000_000
 
     internal fun isSafeReportFileName(fileName: String): Boolean =
         fileName.length in 5..100 && fileName.endsWith(".pdf") &&
             fileName.dropLast(4).all { it.isLetterOrDigit() || it == '-' || it == '_' }
 
-    suspend fun exportJson(database: AuditDatabase): String = withContext(Dispatchers.IO) {
+    suspend fun exportJson(database: AuditDatabase, reportsDirectory: File? = null): String = withContext(Dispatchers.IO) {
         database.withTransaction {
         val root = JSONObject()
             .put("format", FORMAT)
@@ -52,8 +56,22 @@ object LocalBackupManager {
                     (note.deviceId == null || note.deviceId in deviceById)
             }.forEach { put(it.toJson()) }
         })
-        root.put("reports", JSONArray().apply {
-            database.reportRecordDao().getAll().filter { it.inspectionId in sessionById }.forEach { put(it.toJson()) }
+        val reportRecords = database.reportRecordDao().getAll().filter { it.inspectionId in sessionById }
+        root.put("reports", JSONArray().apply { reportRecords.forEach { put(it.toJson()) } })
+        var reportBytesTotal = 0L
+        root.put("reportFiles", JSONArray().apply {
+            if (reportsDirectory != null) reportRecords.forEach { report ->
+                if (!isSafeReportFileName(report.fileName)) return@forEach
+                val file = File(reportsDirectory, report.fileName).canonicalFile
+                if (file.parentFile != reportsDirectory.canonicalFile || !file.isFile) return@forEach
+                val bytes = file.readBytes()
+                reportBytesTotal += bytes.size
+                require(reportBytesTotal <= MAX_REPORT_BYTES_TOTAL) { "PDF reports exceed the 12 MB backup limit." }
+                require(bytes.size >= 5 && bytes.copyOfRange(0, 5).contentEquals("%PDF-".toByteArray(Charsets.US_ASCII))) {
+                    "A saved report is not a valid PDF file: ${report.fileName}"
+                }
+                put(JSONObject().put("fileName", report.fileName).put("contentBase64", Base64.encodeToString(bytes, Base64.NO_WRAP)))
+            }
         })
         root.put("comparisons", JSONArray().apply {
             database.comparisonRecordDao().getAll().filter { comparison ->
@@ -67,13 +85,28 @@ object LocalBackupManager {
                 reminder.deviceId in deviceById && sessionById[reminder.inspectionId]?.deviceId == reminder.deviceId
             }.forEach { put(it.toJson()) }
         })
-            root.toString(2)
+            root.toString(2).also { require(it.length <= 20_000_000) { "Backup file is larger than the 20 MB safety limit." } }
         }
     }
 
-    suspend fun restoreJson(database: AuditDatabase, json: String, mode: BackupRestoreMode): BackupRestoreResult = withContext(Dispatchers.IO) {
+    suspend fun restoreJson(database: AuditDatabase, json: String, mode: BackupRestoreMode, reportsDirectory: File? = null): BackupRestoreResult = withContext(Dispatchers.IO) {
         val backup = validateAndParse(json)
-        database.withTransaction {
+        val previousReportNames = if (mode == BackupRestoreMode.REPLACE) database.reportRecordDao().getAll().map { it.fileName } else emptyList()
+        val restoredReportNames = mutableMapOf<String, String>()
+        val createdReportFiles = mutableListOf<File>()
+        try {
+            if (reportsDirectory != null && backup.reportFiles.isNotEmpty()) {
+                require(reportsDirectory.exists() || reportsDirectory.mkdirs()) { "Could not create the reports directory." }
+                backup.reportFiles.forEach { report ->
+                    val restoredName = "restore-${UUID.randomUUID()}.pdf"
+                    val target = File(reportsDirectory, restoredName).canonicalFile
+                    require(target.parentFile == reportsDirectory.canonicalFile) { "Invalid restored report path." }
+                    target.writeBytes(report.bytes)
+                    createdReportFiles += target
+                    restoredReportNames[report.fileName] = restoredName
+                }
+            }
+            database.withTransaction {
             if (mode == BackupRestoreMode.REPLACE) clearAll(database)
             val customerIds = mutableMapOf<Long, Long>()
             backup.customers.forEach { old ->
@@ -119,7 +152,7 @@ object LocalBackupManager {
                 )
             }
             backup.reports.forEach { old ->
-                database.reportRecordDao().insert(old.copy(id = if (mode == BackupRestoreMode.REPLACE) old.id else 0, inspectionId = sessionIds.getValue(old.inspectionId)))
+                database.reportRecordDao().insert(old.copy(id = if (mode == BackupRestoreMode.REPLACE) old.id else 0, inspectionId = sessionIds.getValue(old.inspectionId), fileName = restoredReportNames[old.fileName] ?: old.fileName))
             }
             backup.comparisons.forEach { old ->
                 database.comparisonRecordDao().insert(old.copy(
@@ -136,8 +169,17 @@ object LocalBackupManager {
                     inspectionId = sessionIds.getValue(old.inspectionId)
                 ))
             }
+            }
+        } catch (error: Exception) {
+            createdReportFiles.forEach { runCatching { it.delete() } }
+            throw error
         }
-        BackupRestoreResult(backup.customers.size, backup.devices.size, backup.sessions.size, backup.tests.size, backup.repairs.size, backup.notes.size)
+        if (mode == BackupRestoreMode.REPLACE && reportsDirectory != null) {
+            previousReportNames.filter { isSafeReportFileName(it) }.forEach { oldName ->
+                if (oldName !in restoredReportNames.values) runCatching { File(reportsDirectory, oldName).delete() }
+            }
+        }
+        BackupRestoreResult(backup.customers.size, backup.devices.size, backup.sessions.size, backup.tests.size, backup.repairs.size, backup.notes.size, backup.reports.size, backup.comparisons.size, backup.reminders.size)
     }
 
     private suspend fun clearAll(database: AuditDatabase) {
@@ -160,9 +202,12 @@ object LocalBackupManager {
         val repairs: List<RepairRecordEntity>,
         val notes: List<TechnicianNoteEntity>,
         val reports: List<ReportRecordEntity>,
+        val reportFiles: List<BackupReportFile>,
         val comparisons: List<ComparisonRecordEntity>,
         val reminders: List<RetestReminderEntity>
     )
+
+    private data class BackupReportFile(val fileName: String, val bytes: ByteArray)
 
     private fun validateAndParse(raw: String): BackupData {
         require(raw.length <= 20_000_000) { "Backup file is too large." }
@@ -211,6 +256,21 @@ object LocalBackupManager {
                 it.long("generatedAt"), it.requiredString("appVersion"), it.getBoolean("includeIdentifiers"), it.getBoolean("includeNotes"),
                 it.getBoolean("includeMeasurements"), it.requiredString("qrPayload"))
         }
+        var reportBytesTotal = 0L
+        val reportFiles = optionalArray("reportFiles").objects().map { item ->
+            val name = item.requiredString("fileName")
+            require(isSafeReportFileName(name)) { "Invalid report file name." }
+            val encoded = item.requiredString("contentBase64")
+            val bytes = Base64.decode(encoded, Base64.DEFAULT)
+            require(bytes.size >= 5 && bytes.copyOfRange(0, 5).contentEquals("%PDF-".toByteArray(Charsets.US_ASCII))) {
+                "A backup report is not a valid PDF file."
+            }
+            reportBytesTotal += bytes.size
+            require(reportBytesTotal <= MAX_REPORT_BYTES_TOTAL) { "PDF reports exceed the 12 MB restore limit." }
+            BackupReportFile(name, bytes)
+        }
+        require(reportFiles.map { it.fileName }.distinct().size == reportFiles.size) { "Duplicate PDF report files in backup." }
+        require(reportFiles.all { file -> reports.any { it.fileName == file.fileName } }) { "A PDF file has no matching report record." }
         val comparisons = optionalArray("comparisons").objects().map {
             ComparisonRecordEntity(it.id(), it.getLong("deviceId"), it.getLong("beforeInspectionId"), it.getLong("afterInspectionId"),
                 it.long("createdAt"), it.string("summary"))
@@ -257,7 +317,7 @@ object LocalBackupManager {
         require(customers.all { it.name.isNotBlank() } && repairs.all { it.title.isNotBlank() } && notes.all { it.note.isNotBlank() }) {
             "Backup contains an empty required field."
         }
-        return BackupData(customers, devices, sessions, tests, repairs, notes, reports, comparisons, reminders)
+        return BackupData(customers, devices, sessions, tests, repairs, notes, reports, reportFiles, comparisons, reminders)
     }
 
     private fun JSONArray.objects(): List<JSONObject> = (0 until length()).map { getJSONObject(it) }
