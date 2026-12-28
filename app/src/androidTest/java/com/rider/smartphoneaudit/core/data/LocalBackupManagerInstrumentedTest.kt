@@ -1,5 +1,6 @@
 package com.rider.smartphoneaudit.core.data
 
+import android.util.Base64
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
@@ -8,6 +9,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.json.JSONObject
 
 class LocalBackupManagerInstrumentedTest {
 
@@ -191,6 +193,18 @@ class LocalBackupManagerInstrumentedTest {
             assertTrue(report.fileName != "rider-test-report.pdf")
             assertTrue(File(restoredReports, report.fileName).isFile)
             assertTrue(File(restoredReports, report.fileName).readBytes().contentEquals(pdfBytes))
+
+            val firstRestoredName = report.fileName
+            LocalBackupManager.restoreJson(restored, json, BackupRestoreMode.REPLACE, restoredReports)
+            val replacedReport = restored.reportRecordDao().getAll().single()
+            assertTrue(!File(restoredReports, firstRestoredName).exists())
+            assertTrue(File(restoredReports, replacedReport.fileName).readBytes().contentEquals(pdfBytes))
+
+            LocalBackupManager.restoreJson(restored, json, BackupRestoreMode.MERGE, restoredReports)
+            val mergedReports = restored.reportRecordDao().getAll()
+            assertEquals(2, mergedReports.size)
+            assertEquals(2, mergedReports.map { it.fileName }.distinct().size)
+            assertTrue(mergedReports.all { File(restoredReports, it.fileName).isFile })
         } finally {
             source.close()
             restored.close()
@@ -205,18 +219,28 @@ class LocalBackupManagerInstrumentedTest {
         val target = newDatabase()
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val sourceReports = File(context.cacheDir, "backup-invalid-${System.nanoTime()}").apply { mkdirs() }
+        val restoredReports = File(context.cacheDir, "backup-invalid-restore-${System.nanoTime()}").apply { mkdirs() }
         try {
             seedDatabase(source)
-            File(sourceReports, "rider-test-report.pdf").writeText("not a PDF")
-            val json = runCatching { LocalBackupManager.exportJson(source, sourceReports) }.exceptionOrNull()
-            assertTrue(json is IllegalArgumentException)
+            File(sourceReports, "rider-test-report.pdf").writeBytes("%PDF-1.4\\nvalid fixture".toByteArray(Charsets.US_ASCII))
+            val root = JSONObject(LocalBackupManager.exportJson(source, sourceReports))
+            root.getJSONArray("reportFiles").getJSONObject(0).put(
+                "contentBase64",
+                Base64.encodeToString("not a PDF".toByteArray(Charsets.US_ASCII), Base64.NO_WRAP)
+            )
             target.customerDao().insert(CustomerEntity(name = "Keep existing data"))
+            val error = runCatching {
+                LocalBackupManager.restoreJson(target, root.toString(), BackupRestoreMode.REPLACE, restoredReports)
+            }.exceptionOrNull()
+
+            assertTrue(error is IllegalArgumentException)
             assertEquals("Keep existing data", target.customerDao().getAll().single().name)
+            assertTrue(restoredReports.listFiles().isNullOrEmpty())
         } finally {
             source.close()
             target.close()
             sourceReports.deleteRecursively()
+            restoredReports.deleteRecursively()
         }
     }
-
 }
