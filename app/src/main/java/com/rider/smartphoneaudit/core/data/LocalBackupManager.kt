@@ -44,8 +44,13 @@ object LocalBackupManager {
         root.put("tests", JSONArray().apply {
             database.auditTestRecordDao().getAll().filter { it.inspectionId in sessionById }.forEach { put(it.toJson()) }
         })
+        val repairRecords = database.repairRecordDao().getAll()
+        require(repairRecords.none { repair ->
+            val linkedDeviceCustomer = deviceById[repair.deviceId]?.customerId
+            repair.customerId != null && linkedDeviceCustomer != null && repair.customerId != linkedDeviceCustomer
+        }) { "A repair record links a different customer than its device." }
         root.put("repairs", JSONArray().apply {
-            database.repairRecordDao().getAll().filter { repair ->
+            repairRecords.filter { repair ->
                 repair.deviceId in deviceById &&
                     (repair.customerId == null || repair.customerId in customerIds) &&
                     (repair.inspectionId == null || sessionById[repair.inspectionId]?.deviceId == repair.deviceId)
@@ -112,6 +117,13 @@ object LocalBackupManager {
                     createdReportFiles += target
                     target.writeBytes(report.bytes)
                     restoredReportNames[report.fileName] = restoredName
+                }
+            }
+            // Backups made before PDF-byte support (or with missing source files) contain
+            // report metadata only. Never let those records alias an unrelated local PDF.
+            backup.reports.forEach { report ->
+                if (report.fileName !in restoredReportNames) {
+                    restoredReportNames[report.fileName] = "missing-${UUID.randomUUID()}.pdf"
                 }
             }
             database.withTransaction {
@@ -315,6 +327,10 @@ object LocalBackupManager {
             (it.inspectionId == null || (it.inspectionId in sessionIds && sessionById.getValue(it.inspectionId).deviceId == it.deviceId)) }) {
             "A repair record contains an invalid customer, device or inspection reference."
         }
+        require(repairs.all { repair ->
+            val linkedDeviceCustomer = deviceById.getValue(repair.deviceId).customerId
+            repair.customerId == null || linkedDeviceCustomer == null || repair.customerId == linkedDeviceCustomer
+        }) { "A repair record links a different customer than its device." }
         require(notes.all { (it.customerId == null || it.customerId in customerIds) && (it.deviceId == null || it.deviceId in deviceIds) }) {
             "A technician note references a missing customer or device."
         }
