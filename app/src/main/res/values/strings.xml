@@ -669,4 +669,5 @@
     <string name="inspection_section_camera_mic">Camera and microphone</string>
     <string name="inspection_section_touch">Touch diagnostics</string>
     <string name="backup_pdf_info">PDF files are included in local backups. Saved report files are limited to 12 MB total; the complete backup is limited to 20 MB.</string>
+    <string name="dashboard_audit_summary">%1$d saved inspections · %2$d passed · %3$d failed · %4$d skipped</string>
 </resources>
