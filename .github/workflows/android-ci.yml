@@ -36,6 +36,30 @@ jobs:
         run: ./gradlew --no-daemon --warning-mode all :app:lintRelease
       - name: Assemble debug APK
         run: ./gradlew --no-daemon --warning-mode all :app:assembleDebug
+      - name: Configure production release signing
+        shell: bash
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for variable in RELEASE_KEYSTORE_BASE64 RELEASE_STORE_PASSWORD RELEASE_KEY_ALIAS RELEASE_KEY_PASSWORD; do
+            if [ -z "${!variable:-}" ]; then
+              echo "::error::$variable GitHub Actions secret is not configured."
+              exit 1
+            fi
+          done
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > release-keystore.jks
+          test -s release-keystore.jks
+          keytool -list -keystore release-keystore.jks -storepass "$RELEASE_STORE_PASSWORD" -alias "$RELEASE_KEY_ALIAS" >/dev/null
+          cat > keystore.properties <<EOF
+          storeFile=release-keystore.jks
+          storePassword=$RELEASE_STORE_PASSWORD
+          keyAlias=$RELEASE_KEY_ALIAS
+          keyPassword=$RELEASE_KEY_PASSWORD
+          EOF
       - name: Assemble minified release APK
         run: ./gradlew --no-daemon --warning-mode all :app:assembleRelease
       - name: Verify Room schema export
@@ -59,6 +83,14 @@ jobs:
           test -n "$APKSIGNER"
           test -n "$AAPT"
           "$APKSIGNER" verify --verbose --print-certs "$APK"
+          DEBUG_CERT="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android | awk -F': ' '/SHA256:/{print $2; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          RELEASE_CERT="$("$APKSIGNER" verify --verbose --print-certs "$APK" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/{print $2; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          test -n "$DEBUG_CERT"
+          test -n "$RELEASE_CERT"
+          if [ "$DEBUG_CERT" = "$RELEASE_CERT" ]; then
+            echo "::error::Release APK is signed with the Android debug certificate."
+            exit 1
+          fi
           BADGING="$("$AAPT" dump badging "$APK")"
           printf '%s\n' "$BADGING" | grep -F "package: name='com.rider.smartphoneaudit'"
           printf '%s\n' "$BADGING" | grep -F "sdkVersion:'24'"
@@ -108,3 +140,33 @@ jobs:
         with:
           name: phone-auditor-r-release
           path: app/build/outputs/apk/release/*.apk
+
+  compatibility:
+    name: Android API ${{ matrix.api-level }} compatibility
+    needs: test
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        api-level: [24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Make Gradle Wrapper executable
+        run: chmod +x ./gradlew
+      - name: Run instrumentation suite on API ${{ matrix.api-level }}
+        uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api-level }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-linux-hw-accel: false
+          emulator-boot-timeout: 900
+          script: ./gradlew --no-daemon --warning-mode all :app:connectedDebugAndroidTest

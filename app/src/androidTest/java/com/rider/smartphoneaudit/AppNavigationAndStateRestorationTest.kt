@@ -106,6 +106,23 @@ class AppNavigationAndStateRestorationTest {
     }
 
     @Test
+    fun repairShopDeleteConfirmationSurvivesActivityRecreation() {
+        val activity = composeRule.activity
+        composeRule.onNodeWithText(activity.getString(R.string.nav_shop)).performClick()
+        composeRule.waitForIdle()
+        composeRule.onAllNodes(hasSetTextAction())[0].performTextInput("RIDER Delete Restore")
+        composeRule.onNodeWithText("Create customer").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("RIDER Delete Restore").assertExists()
+        composeRule.onNodeWithText("Delete").performClick()
+        composeRule.onNodeWithText("Delete customer and linked records?").assertIsDisplayed()
+        composeRule.activityRule.scenario.recreate()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Delete customer and linked records?").assertIsDisplayed()
+        composeRule.onNodeWithText("Cancel").performClick()
+    }
+
+    @Test
     fun hardwareAndPassportBottomTabsOpenAndReturnWithBackNavigation() {
         val activity = composeRule.activity
         composeRule.onNodeWithText(activity.getString(R.string.nav_inspect)).performClick()
