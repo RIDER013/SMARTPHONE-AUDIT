@@ -98,6 +98,7 @@ fun AdditionalHardwareDiagnostics(context: Context) {
     }
 
     var audioMessage by remember { mutableStateOf(context.getString(R.string.audio_test_not_run)) }
+    @Suppress("DEPRECATION")
     fun playAudioTone(stream: Int, successText: String, routeToEarpiece: Boolean = false) {
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val previousMode = audioManager.mode
