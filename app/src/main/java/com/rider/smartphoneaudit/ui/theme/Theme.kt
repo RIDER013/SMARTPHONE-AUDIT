@@ -27,7 +27,6 @@ private val SquareShapes = Shapes(
     medium = RoundedCornerShape(2.dp), large = RoundedCornerShape(2.dp), extraLarge = RoundedCornerShape(2.dp)
 )
 
-@Composable
 internal fun resolveDarkTheme(themeMode: String, systemDark: Boolean): Boolean = when (themeMode) { "LIGHT" -> false; "DARK" -> true; else -> systemDark }
 
 @Composable
