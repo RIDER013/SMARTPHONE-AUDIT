@@ -160,25 +160,29 @@ private fun MicrophoneDiagnosticCard(context: Context) {
     var recording by remember { mutableStateOf(false) }
     var recordingFile by remember { mutableStateOf<File?>(null) }
     var status by remember { mutableStateOf(context.getString(R.string.microphone_test_not_run)) }
+    val latestRecorder by rememberUpdatedState(recorder)
+    val latestPlayer by rememberUpdatedState(player)
+    val latestRecording by rememberUpdatedState(recording)
+    val latestRecordingFile by rememberUpdatedState(recordingFile)
 
     DisposableEffect(Unit) {
         onDispose {
-            try { if (recording) recorder?.stop() } catch (_: Exception) { }
-            try { recorder?.release() } catch (_: Exception) { }
-            try { player?.release() } catch (_: Exception) { }
-            recordingFile?.delete()
+            try { if (latestRecording) latestRecorder?.stop() } catch (_: Exception) { }
+            try { latestRecorder?.release() } catch (_: Exception) { }
+            try { latestPlayer?.release() } catch (_: Exception) { }
+            latestRecordingFile?.delete()
         }
     }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP && recording) {
-                try { recorder?.stop() } catch (_: Exception) { }
-                try { recorder?.release() } catch (_: Exception) { }
+            if (event == Lifecycle.Event.ON_STOP) {
+                try { if (latestRecording) latestRecorder?.stop() } catch (_: Exception) { }
+                try { latestRecorder?.release() } catch (_: Exception) { }
                 recorder = null
                 recording = false
-                recordingFile?.delete()
+                latestRecordingFile?.delete()
                 recordingFile = null
-                try { player?.release() } catch (_: Exception) { }
+                try { latestPlayer?.release() } catch (_: Exception) { }
                 player = null
             }
         }
@@ -194,9 +198,13 @@ private fun MicrophoneDiagnosticCard(context: Context) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(enabled = granted && !recording, onClick = {
+                    var candidate: MediaRecorder? = null
+                    var outputFile: File? = null
                     try {
                         val file = File(context.cacheDir, "audit-mic-${System.currentTimeMillis()}.m4a")
+                        outputFile = file
                         val newRecorder = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(context) else @Suppress("DEPRECATION") MediaRecorder()
+                        candidate = newRecorder
                         newRecorder.apply {
                             setAudioSource(MediaRecorder.AudioSource.MIC)
                             setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
@@ -211,6 +219,10 @@ private fun MicrophoneDiagnosticCard(context: Context) {
                         recording = true
                         status = context.getString(R.string.recording_press_stop)
                     } catch (error: Exception) {
+                        runCatching { candidate?.release() }
+                        outputFile?.delete()
+                        recorder = null
+                        recordingFile = null
                         recording = false
                         status = context.getString(R.string.recording_unavailable, error.localizedMessage ?: context.getString(R.string.microphone_error))
                     }
@@ -231,18 +243,25 @@ private fun MicrophoneDiagnosticCard(context: Context) {
                 }) { Text(auditText("Stop")) }
             }
             Button(enabled = !recording && recordingFile?.exists() == true, onClick = {
+                var candidate: MediaPlayer? = null
                 try {
                     player?.release()
-                    player = MediaPlayer().apply {
-                        val playbackFile = recordingFile?.takeIf { it.isFile }
-                            ?: throw IllegalStateException("The temporary recording is no longer available.")
-                        setDataSource(playbackFile.absolutePath)
-                        setOnCompletionListener { it.release(); player = null; status = context.getString(R.string.playback_finished) }
-                        prepare()
-                        start()
+                    val playbackFile = recordingFile?.takeIf { it.isFile }
+                        ?: throw IllegalStateException("The temporary recording is no longer available.")
+                    candidate = MediaPlayer()
+                    player = candidate
+                    candidate.setDataSource(playbackFile.absolutePath)
+                    candidate.setOnCompletionListener {
+                        it.release()
+                        player = null
+                        status = context.getString(R.string.playback_finished)
                     }
+                    candidate.prepare()
+                    candidate.start()
                     status = context.getString(R.string.playing_sample)
                 } catch (error: Exception) {
+                    runCatching { candidate?.release() }
+                    player = null
                     status = context.getString(R.string.playback_unavailable, error.localizedMessage ?: context.getString(R.string.audio_error))
                 }
             }) { Text(auditText("Play recording")) }
