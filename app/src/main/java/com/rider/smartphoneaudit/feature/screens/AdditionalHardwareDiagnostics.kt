@@ -79,7 +79,7 @@ fun AdditionalHardwareDiagnostics(context: Context) {
     }
     val cameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { cameraGranted = it }
     var torchOn by remember { mutableStateOf(false) }
-    var torchMessage by remember { mutableStateOf(context.getString(R.string.torch_not_tested)) }
+    var torchMessage by rememberSaveable { mutableStateOf(context.getString(R.string.torch_not_tested)) }
 
     DisposableEffect(torchOn, flashCameraId, cameraGranted) {
         if (flashCameraId != null && cameraGranted) {
@@ -98,7 +98,7 @@ fun AdditionalHardwareDiagnostics(context: Context) {
         }
     }
 
-    var audioMessage by remember { mutableStateOf(context.getString(R.string.audio_test_not_run)) }
+    var audioMessage by rememberSaveable { mutableStateOf(context.getString(R.string.audio_test_not_run)) }
     fun playAudioTone(stream: Int, successText: String, routeToEarpiece: Boolean = false) {
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val previousMode = audioManager.mode
@@ -165,7 +165,7 @@ fun AdditionalHardwareDiagnostics(context: Context) {
             context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
         }
     }
-    var vibrationMessage by remember { mutableStateOf(context.getString(R.string.vibration_not_tested)) }
+    var vibrationMessage by rememberSaveable { mutableStateOf(context.getString(R.string.vibration_not_tested)) }
 
     val monitoredSensors = diagnosticsState.sensors
     var sensorTestRunning by remember { mutableStateOf(false) }
@@ -187,7 +187,7 @@ fun AdditionalHardwareDiagnostics(context: Context) {
     }
 
     val focusRequester = remember { FocusRequester() }
-    var volumeMessage by remember { mutableStateOf(context.getString(R.string.volume_test_instructions)) }
+    var volumeMessage by rememberSaveable { mutableStateOf(context.getString(R.string.volume_test_instructions)) }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(stringResource(R.string.additional_hardware_tests), style = MaterialTheme.typography.titleLarge)
