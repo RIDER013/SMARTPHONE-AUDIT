@@ -189,6 +189,7 @@ interface RepairRecordDao {
     @Query("SELECT * FROM repair_records WHERE id = :id") suspend fun getById(id: Long): RepairRecordEntity?
     @Query("DELETE FROM repair_records WHERE id = :id") suspend fun deleteById(id: Long)
     @Query("DELETE FROM repair_records WHERE deviceId = :deviceId") suspend fun deleteForDevice(deviceId: Long)
+    @Query("DELETE FROM repair_records WHERE customerId = :customerId") suspend fun deleteForCustomer(customerId: Long)
     @Query("UPDATE repair_records SET deviceId = :targetId WHERE deviceId = :sourceId") suspend fun reassignDevice(sourceId: Long, targetId: Long)
     @Query("DELETE FROM repair_records") suspend fun deleteAll()
 }
