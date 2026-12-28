@@ -559,7 +559,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
                                             }
                                             override fun onError(camera: CameraDevice, error: Int) {
                                                 camera.close()
-                                                if (continuation.isActive) continuation.resumeWith(Result.failure(IllegalStateException("Camera initialization error: $error.")))
+                                                if (continuation.isActive) continuation.resumeWith(Result.failure(IllegalStateException(context.getString(R.string.assistant_camera_initialization_error, error))))
                                             }
                                         }, Handler(Looper.getMainLooper()))
                                     } catch (error: Exception) {
