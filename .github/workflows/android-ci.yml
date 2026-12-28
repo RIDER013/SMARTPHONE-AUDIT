@@ -31,11 +31,11 @@ jobs:
       - name: Make Gradle Wrapper executable
         run: chmod +x ./gradlew
       - name: Run unit tests
-        run: ./gradlew --no-daemon :app:testDebugUnitTest
+        run: ./gradlew --no-daemon --warning-mode all :app:testDebugUnitTest
       - name: Assemble debug APK
-        run: ./gradlew --no-daemon :app:assembleDebug
+        run: ./gradlew --no-daemon --warning-mode all :app:assembleDebug
       - name: Assemble minified release APK
-        run: ./gradlew --no-daemon :app:assembleRelease
+        run: ./gradlew --no-daemon --warning-mode all :app:assembleRelease
       - name: Verify signed release APK and Android package metadata
         shell: bash
         run: |
