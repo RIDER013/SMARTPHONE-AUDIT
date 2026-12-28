@@ -271,8 +271,11 @@ object LocalBackupManager {
             require(reportBytesTotal <= MAX_REPORT_BYTES_TOTAL) { "PDF reports exceed the 12 MB restore limit." }
             BackupReportFile(name, bytes)
         }
+        val reportNames = reports.map { it.fileName }
+        require(reportNames.distinct().size == reportNames.size) { "Duplicate report file names in backup." }
+        val reportNameSet = reportNames.toHashSet()
         require(reportFiles.map { it.fileName }.distinct().size == reportFiles.size) { "Duplicate PDF report files in backup." }
-        require(reportFiles.all { file -> reports.any { it.fileName == file.fileName } }) { "A PDF file has no matching report record." }
+        require(reportFiles.all { it.fileName in reportNameSet }) { "A PDF file has no matching report record." }
         val comparisons = optionalArray("comparisons").objects().map {
             ComparisonRecordEntity(it.id(), it.getLong("deviceId"), it.getLong("beforeInspectionId"), it.getLong("afterInspectionId"),
                 it.long("createdAt"), it.string("summary"))
