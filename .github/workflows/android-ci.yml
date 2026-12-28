@@ -111,8 +111,12 @@ jobs:
           test -n "$APKSIGNER"
           test -n "$AAPT"
           "$APKSIGNER" verify --verbose --print-certs "$APK"
-          DEBUG_CERT="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android | awk -F': ' '/SHA256:/{print $2; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
-          RELEASE_CERT="$("$APKSIGNER" verify --verbose --print-certs "$APK" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/{print $2; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          DEBUG_APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$DEBUG_APK"
+          # Compare the release signer with the actual debug APK signer. Do not
+          # depend on a runner-global ~/.android/debug.keystore being present.
+          DEBUG_CERT="$("$APKSIGNER" verify --verbose --print-certs "$DEBUG_APK" | awk -F': ' '/certificate SHA-256 digest:/{print $NF; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          RELEASE_CERT="$("$APKSIGNER" verify --verbose --print-certs "$APK" | awk -F': ' '/certificate SHA-256 digest:/{print $NF; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
           test -n "$DEBUG_CERT"
           test -n "$RELEASE_CERT"
           if [ "$DEBUG_CERT" = "$RELEASE_CERT" ]; then
