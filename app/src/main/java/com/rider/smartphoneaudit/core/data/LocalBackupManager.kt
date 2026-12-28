@@ -87,7 +87,7 @@ object LocalBackupManager {
                 reminder.deviceId in deviceById && sessionById[reminder.inspectionId]?.deviceId == reminder.deviceId
             }.forEach { put(it.toJson()) }
         })
-            root.toString(2).also { require(it.length <= 20_000_000) { "Backup file is larger than the 20 MB safety limit." } }
+            root.toString(2).also { require(it.toByteArray(Charsets.UTF_8).size <= 20_000_000) { "Backup file is larger than the 20 MB safety limit." } }
         }
     }
 
@@ -212,7 +212,7 @@ object LocalBackupManager {
     private data class BackupReportFile(val fileName: String, val bytes: ByteArray)
 
     private fun validateAndParse(raw: String): BackupData {
-        require(raw.length <= 20_000_000) { "Backup file is too large." }
+        require(raw.toByteArray(Charsets.UTF_8).size <= 20_000_000) { "Backup file is too large." }
         val root = JSONObject(raw)
         require(root.optString("format") == FORMAT) { "This is not a Smartphone Audit backup." }
         val schemaVersion = root.optInt("schemaVersion", -1)
