@@ -705,4 +705,5 @@
     <string name="assistant_vibration_prompt">A short vibration was triggered. Did you feel it?</string>
     <string name="assistant_earpiece_prompt">A tone was routed to the earpiece. Did you hear it there?</string>
     <string name="assistant_speaker_prompt">A tone was played. Did you hear it through the loudspeaker?</string>
+    <string name="assistant_full_audit_title">Full Audit · %1$s</string>
 </resources>
