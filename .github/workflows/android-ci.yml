@@ -177,7 +177,7 @@ jobs:
         uses: ReactiveCircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api-level }}
-          target: google_apis
+          target: ${{ matrix.api-level == 27 && 'default' || 'google_apis' }}
           arch: x86_64
           profile: pixel_2
           disable-linux-hw-accel: false
