@@ -280,7 +280,7 @@ private fun MicrophoneDiagnosticCard(context: Context) {
 @Composable
 fun AdvancedTouchDiagnostics() {
     val context = LocalContext.current
-    var visited by rememberSaveable(saver = listSaver(save = { it.toList() }, restore = { it.toSet() })) { mutableStateOf(setOf<Int>()) }
+    var visited by rememberSaveable(stateSaver = listSaver<Set<Int>, Int>(save = { it.toList() }, restore = { it.toSet() })) { mutableStateOf(setOf<Int>()) }
     var showFullTouchGrid by rememberSaveable { mutableStateOf(false) }
     var maxPointers by rememberSaveable { mutableIntStateOf(0) }
     var transformSeen by rememberSaveable { mutableStateOf(false) }
