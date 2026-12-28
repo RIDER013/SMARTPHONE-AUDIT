@@ -28,6 +28,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -75,10 +77,10 @@ private fun CameraDiagnosticCard(context: Context) {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
-    var lensFacing by remember { mutableIntStateOf(CameraSelector.LENS_FACING_BACK) }
+    var lensFacing by rememberSaveable { mutableIntStateOf(CameraSelector.LENS_FACING_BACK) }
     var cameraTestActive by remember { mutableStateOf(false) }
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
-    var status by remember { mutableStateOf(context.getString(R.string.camera_test_not_run)) }
+    var status by rememberSaveable { mutableStateOf(context.getString(R.string.camera_test_not_run)) }
     val previewView = remember { PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }
 
     DisposableEffect(granted, lensFacing, lifecycleOwner, cameraTestActive) {
@@ -164,7 +166,7 @@ private fun MicrophoneDiagnosticCard(context: Context) {
     var player by remember { mutableStateOf<MediaPlayer?>(null) }
     var recording by remember { mutableStateOf(false) }
     var recordingFile by remember { mutableStateOf<File?>(null) }
-    var status by remember { mutableStateOf(context.getString(R.string.microphone_test_not_run)) }
+    var status by rememberSaveable { mutableStateOf(context.getString(R.string.microphone_test_not_run)) }
     val latestRecorder by rememberUpdatedState(recorder)
     val latestPlayer by rememberUpdatedState(player)
     val latestRecording by rememberUpdatedState(recording)
@@ -278,12 +280,12 @@ private fun MicrophoneDiagnosticCard(context: Context) {
 @Composable
 fun AdvancedTouchDiagnostics() {
     val context = LocalContext.current
-    var visited by remember { mutableStateOf(setOf<Int>()) }
-    var showFullTouchGrid by remember { mutableStateOf(false) }
-    var maxPointers by remember { mutableIntStateOf(0) }
-    var transformSeen by remember { mutableStateOf(false) }
-    var zoom by remember { mutableFloatStateOf(1f) }
-    var rotation by remember { mutableFloatStateOf(0f) }
+    var visited by rememberSaveable(saver = listSaver(save = { it.toList() }, restore = { it.toSet() })) { mutableStateOf(setOf<Int>()) }
+    var showFullTouchGrid by rememberSaveable { mutableStateOf(false) }
+    var maxPointers by rememberSaveable { mutableIntStateOf(0) }
+    var transformSeen by rememberSaveable { mutableStateOf(false) }
+    var zoom by rememberSaveable { mutableFloatStateOf(1f) }
+    var rotation by rememberSaveable { mutableFloatStateOf(0f) }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(auditText("Advanced touch diagnostics"), style = MaterialTheme.typography.titleLarge)
