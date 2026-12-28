@@ -9,6 +9,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.rider.smartphoneaudit.core.data.*
@@ -19,10 +21,10 @@ import kotlinx.coroutines.withContext
 @Composable
 fun LocalBackupControls(database: AuditDatabase, context: Context) {
     val scope = rememberCoroutineScope()
-    var mode by remember { mutableStateOf(BackupRestoreMode.MERGE) }
-    var pendingReplaceUri by remember { mutableStateOf<Uri?>(null) }
+    var mode by rememberSaveable(stateSaver = Saver<BackupRestoreMode, String>(save = { it.name }, restore = { BackupRestoreMode.valueOf(it) })) { mutableStateOf(BackupRestoreMode.MERGE) }
+    var pendingReplaceUri by rememberSaveable { mutableStateOf<Uri?>(null) }
     var busy by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf(context.getString(R.string.backup_status_initial)) }
+    var status by rememberSaveable { mutableStateOf(context.getString(R.string.backup_status_initial)) }
 
     fun restore(uri: Uri, restoreMode: BackupRestoreMode) {
         scope.launch {
