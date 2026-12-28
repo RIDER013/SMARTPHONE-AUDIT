@@ -83,7 +83,7 @@ class AppNavigationAndStateRestorationTest {
             composeRule.onNodeWithText(activity.getString(buttonLabel)).performClick()
             composeRule.waitForIdle()
             if (screenTitle == R.string.core_engines_title) {
-                composeRule.onNodeWithTag("core_engines_screen").assertExists()
+                composeRule.onNodeWithTag("core_engines_screen", useUnmergedTree = true).assertIsDisplayed()
             } else {
                 composeRule.onNodeWithText(activity.getString(screenTitle)).assertExists()
             }
@@ -112,13 +112,19 @@ class AppNavigationAndStateRestorationTest {
         composeRule.waitForIdle()
         composeRule.onAllNodes(hasSetTextAction())[0].performTextInput("RIDER Delete Restore")
         composeRule.onNodeWithText("Create customer").performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithText("RIDER Delete Restore").assertExists()
-        composeRule.onNodeWithText("Delete").performClick()
-        composeRule.onNodeWithText("Delete customer and linked records?").assertIsDisplayed()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("RIDER Delete Restore").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("delete_customer_action").performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithTag("delete_customer_confirmation_title").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("delete_customer_confirmation_title").assertIsDisplayed()
         composeRule.activityRule.scenario.recreate()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithText("Delete customer and linked records?").assertIsDisplayed()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithTag("delete_customer_confirmation_title").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("delete_customer_confirmation_title").assertIsDisplayed()
         composeRule.onNodeWithText("Cancel").performClick()
     }
 

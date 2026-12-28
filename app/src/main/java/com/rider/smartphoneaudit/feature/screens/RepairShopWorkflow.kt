@@ -135,7 +135,7 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
 
     if (pendingDeleteCustomer != null) AlertDialog(
         onDismissRequest = { pendingDeleteCustomerId = null },
-        title = { Text(auditText("Delete customer and linked records?")) },
+        title = { Text(auditText("Delete customer and linked records?"), modifier = Modifier.testTag("delete_customer_confirmation_title")) },
         text = { Text(auditText("This permanently deletes this customer, their devices, inspections, test results, repair jobs and technician notes from this phone.")) },
         confirmButton = {
             TextButton(onClick = {
@@ -290,7 +290,7 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
                             editCustomerName = customer.name
                             editCustomerPhone = customer.phone
                         }) { Text(if (selectedCustomerId == customer.id) stringResource(R.string.selected) else stringResource(R.string.open_customer)) }
-                        TextButton(onClick = { pendingDeleteCustomerId = customer.id }) { Text(auditText("Delete")) }
+                        TextButton(onClick = { pendingDeleteCustomerId = customer.id }, modifier = Modifier.testTag("delete_customer_action")) { Text(auditText("Delete")) }
                     }
                 }
             }
