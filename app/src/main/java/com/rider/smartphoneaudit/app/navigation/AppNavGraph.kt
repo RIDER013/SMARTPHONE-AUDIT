@@ -234,7 +234,7 @@ private fun AuditHomeScreen(database: AuditDatabase, navigate: (String) -> Unit)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(Build.MANUFACTURER + " " + Build.MODEL, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(sessions.size.toString() + " saved inspections · " + passed + " passed · " + failed + " failed · " + skipped + " skipped", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.dashboard_audit_summary, sessions.size, passed, failed, skipped), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text("›", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
