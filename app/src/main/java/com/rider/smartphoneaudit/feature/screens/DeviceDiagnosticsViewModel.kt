@@ -151,7 +151,9 @@ class DeviceDiagnosticsViewModel(application: Application) : AndroidViewModel(ap
                 flashCameraId = flashId,
                 refreshedAt = System.currentTimeMillis()
             )
-            if (sensorListener != null) withContext(Dispatchers.Main) { startSensorMonitoring() }
+            withContext(Dispatchers.Main) {
+                if (sensorListener != null) startSensorMonitoring()
+            }
         }
     }
 }
