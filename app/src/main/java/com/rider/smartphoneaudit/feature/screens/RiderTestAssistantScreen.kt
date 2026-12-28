@@ -164,7 +164,7 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
     var volumeUp by rememberSaveable { mutableStateOf(false) }
     var volumeDown by rememberSaveable { mutableStateOf(false) }
     var cameraResult by rememberSaveable { mutableStateOf(false) }
-    var touchCells by rememberSaveable(saver = listSaver(save = { it.toList() }, restore = { it.toSet() })) { mutableStateOf(setOf<Int>()) }
+    var touchCells by rememberSaveable(stateSaver = listSaver<Set<Int>, Int>(save = { it.toList() }, restore = { it.toSet() })) { mutableStateOf(setOf<Int>()) }
     var multiTouchDetected by rememberSaveable { mutableStateOf(false) }
     var showDisplayTest by rememberSaveable { mutableStateOf(false) }
     var showTouchTest by rememberSaveable { mutableStateOf(false) }
