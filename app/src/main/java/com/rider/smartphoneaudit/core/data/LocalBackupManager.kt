@@ -15,6 +15,10 @@ object LocalBackupManager {
     private const val VERSION = 2
     private const val MAX_RECORDS_PER_TABLE = 20000
 
+    internal fun isSafeReportFileName(fileName: String): Boolean =
+        fileName.length in 5..100 && fileName.endsWith(".pdf") &&
+            fileName.dropLast(4).all { it.isLetterOrDigit() || it == '-' || it == '_' }
+
     suspend fun exportJson(database: AuditDatabase): String = withContext(Dispatchers.IO) {
         val root = JSONObject()
             .put("format", FORMAT)
@@ -191,9 +195,17 @@ object LocalBackupManager {
         val notes = array("notes").objects().map {
             TechnicianNoteEntity(it.id(), it.nullableLong("customerId"), it.nullableLong("deviceId"), it.requiredString("note"), it.long("createdAt"))
         }
-        fun optionalArray(name: String): JSONArray = if (root.has(name) && root.opt(name) is JSONArray) root.getJSONArray(name) else JSONArray()
+        fun optionalArray(name: String): JSONArray {
+            if (!root.has(name)) return JSONArray()
+            require(root.opt(name) is JSONArray) { "Backup table $name must be an array." }
+            return root.getJSONArray(name).also {
+                require(it.length() <= MAX_RECORDS_PER_TABLE) { "Too many $name records." }
+            }
+        }
         val reports = optionalArray("reports").objects().map {
-            ReportRecordEntity(it.id(), it.getLong("inspectionId"), it.requiredString("reportReference"), it.requiredString("fileName"),
+            ReportRecordEntity(it.id(), it.getLong("inspectionId"), it.requiredString("reportReference"), it.requiredString("fileName").also { name ->
+                require(isSafeReportFileName(name)) { "Invalid report file name." }
+            },
                 it.long("generatedAt"), it.requiredString("appVersion"), it.getBoolean("includeIdentifiers"), it.getBoolean("includeNotes"),
                 it.getBoolean("includeMeasurements"), it.requiredString("qrPayload"))
         }
