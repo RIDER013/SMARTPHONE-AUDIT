@@ -1,10 +1,9 @@
 package com.rider.smartphoneaudit
 
-import androidx.compose.ui.test.assertExists
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onNode
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -33,7 +32,7 @@ class AppNavigationAndStateRestorationTest {
         val activity = composeRule.activity
         composeRule.onNodeWithText(activity.getString(AppDestination.HARDWARE_INSPECTION.labelRes)).performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText(activity.getString(R.string.hardware_title)).assertExists()
+        composeRule.onNodeWithText(activity.getString(R.string.hardware_title)).assertIsDisplayed()
         composeRule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         composeRule.waitForIdle()
         composeRule.onNode(hasSetTextAction()).assertExists()
