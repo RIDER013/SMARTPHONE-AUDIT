@@ -157,6 +157,7 @@ fun DevicePassportWorkflowScreen(db: AuditDatabase, context: Context, navigate: 
             Button(onClick = {
                 scope.launch {
                     var generatedFile: File? = null
+                    var reportRecordSaved = false
                     try {
                         withContext(Dispatchers.IO) {
                             @Suppress("DEPRECATION")
@@ -169,11 +170,13 @@ fun DevicePassportWorkflowScreen(db: AuditDatabase, context: Context, navigate: 
                             try {
                                 renderPassportPdf(context, document, file, session, device, records, reference, qrPayload, appVersion, includeIds, includeNotes, includeMeasurements, qrBitmap)
                                 db.reportRecordDao().insert(ReportRecordEntity(inspectionId = session.id, reportReference = reference, fileName = fileName, appVersion = appVersion, includeIdentifiers = includeIds, includeNotes = includeNotes, includeMeasurements = includeMeasurements, qrPayload = qrPayload))
+                                reportRecordSaved = true
                             } finally { document.close() }
                         }
                         generatedFile?.let { sharePassport(context, it) }
                         message = context.getString(R.string.passport_report_ready)
                     } catch (error: Exception) {
+                        if (!reportRecordSaved) generatedFile?.delete()
                         message = context.getString(R.string.passport_report_failed, error.localizedMessage ?: context.getString(R.string.unknown_error))
                     }
                 }
