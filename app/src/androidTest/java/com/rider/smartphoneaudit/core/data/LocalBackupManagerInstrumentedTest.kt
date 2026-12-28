@@ -3,6 +3,7 @@ package com.rider.smartphoneaudit.core.data
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -95,6 +96,9 @@ class LocalBackupManagerInstrumentedTest {
             assertEquals(1, result.tests)
             assertEquals(1, result.repairs)
             assertEquals(1, result.notes)
+            assertEquals(1, result.reports)
+            assertEquals(1, result.comparisons)
+            assertEquals(1, result.reminders)
             assertEquals(1, restored.reportRecordDao().getAll().size)
             assertEquals(1, restored.comparisonRecordDao().getAll().size)
             assertEquals(1, restored.retestReminderDao().getAll().size)
@@ -166,4 +170,53 @@ class LocalBackupManagerInstrumentedTest {
             database.close()
         }
     }
+    @Test
+    fun backupRoundTripRestoresActualPdfFilesWithSafeNewNames() = runBlocking {
+        val source = newDatabase()
+        val restored = newDatabase()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val sourceReports = File(context.cacheDir, "backup-source-${System.nanoTime()}").apply { mkdirs() }
+        val restoredReports = File(context.cacheDir, "backup-restored-${System.nanoTime()}").apply { mkdirs() }
+        val pdfBytes = "%PDF-1.4\\nRIDER report fixture\\n%%EOF".toByteArray(Charsets.US_ASCII)
+        try {
+            seedDatabase(source)
+            File(sourceReports, "rider-test-report.pdf").writeBytes(pdfBytes)
+
+            val json = LocalBackupManager.exportJson(source, sourceReports)
+            val result = LocalBackupManager.restoreJson(restored, json, BackupRestoreMode.REPLACE, restoredReports)
+
+            assertEquals(1, result.reports)
+            val report = restored.reportRecordDao().getAll().single()
+            assertTrue(LocalBackupManager.isSafeReportFileName(report.fileName))
+            assertTrue(report.fileName != "rider-test-report.pdf")
+            assertTrue(File(restoredReports, report.fileName).isFile)
+            assertTrue(File(restoredReports, report.fileName).readBytes().contentEquals(pdfBytes))
+        } finally {
+            source.close()
+            restored.close()
+            sourceReports.deleteRecursively()
+            restoredReports.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun invalidPdfPayloadIsRejectedBeforeReplaceChangesDatabase() = runBlocking {
+        val source = newDatabase()
+        val target = newDatabase()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val sourceReports = File(context.cacheDir, "backup-invalid-${System.nanoTime()}").apply { mkdirs() }
+        try {
+            seedDatabase(source)
+            File(sourceReports, "rider-test-report.pdf").writeText("not a PDF")
+            val json = runCatching { LocalBackupManager.exportJson(source, sourceReports) }.exceptionOrNull()
+            assertTrue(json is IllegalArgumentException)
+            target.customerDao().insert(CustomerEntity(name = "Keep existing data"))
+            assertEquals("Keep existing data", target.customerDao().getAll().single().name)
+        } finally {
+            source.close()
+            target.close()
+            sourceReports.deleteRecursively()
+        }
+    }
+
 }
