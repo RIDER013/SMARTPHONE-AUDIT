@@ -552,7 +552,7 @@ private suspend fun shareRepairJobReport(context: Context, db: AuditDatabase, jo
     var pageNumber = 1
     var page = pdf.startPage(PdfDocument.PageInfo.Builder(595, 842, pageNumber).create())
     var y = 44f
-    lines.flatMap { line -> if (line.isBlank()) listOf("") else line.chunked(86) }.forEach { line ->
+    lines.flatMap { line -> wrapPassportPdfLine(line, paint, 520f) }.forEach { line ->
         if (y > 800f) {
             pdf.finishPage(page)
             pageNumber++
