@@ -64,9 +64,10 @@ object LocalBackupManager {
                 if (!isSafeReportFileName(report.fileName)) return@forEach
                 val file = File(reportsDirectory, report.fileName).canonicalFile
                 if (file.parentFile != reportsDirectory.canonicalFile || !file.isFile) return@forEach
-                val bytes = file.readBytes()
-                reportBytesTotal += bytes.size
+                require(file.length() <= MAX_REPORT_BYTES_TOTAL) { "A saved PDF report is larger than the backup safety limit." }
+                reportBytesTotal += file.length()
                 require(reportBytesTotal <= MAX_REPORT_BYTES_TOTAL) { "PDF reports exceed the 12 MB backup limit." }
+                val bytes = file.readBytes()
                 require(bytes.size >= 5 && bytes.copyOfRange(0, 5).contentEquals("%PDF-".toByteArray(Charsets.US_ASCII))) {
                     "A saved report is not a valid PDF file: ${report.fileName}"
                 }
@@ -101,8 +102,8 @@ object LocalBackupManager {
                     val restoredName = "restore-${UUID.randomUUID()}.pdf"
                     val target = File(reportsDirectory, restoredName).canonicalFile
                     require(target.parentFile == reportsDirectory.canonicalFile) { "Invalid restored report path." }
-                    target.writeBytes(report.bytes)
                     createdReportFiles += target
+                    target.writeBytes(report.bytes)
                     restoredReportNames[report.fileName] = restoredName
                 }
             }
