@@ -90,6 +90,12 @@ import java.util.Date
 import java.util.UUID
 import kotlin.math.abs
 
+internal fun classifyBluetoothAdapterState(adapterPresent: Boolean, enabled: Boolean?): String = when {
+    !adapterPresent -> "UNAVAILABLE"
+    enabled == true -> "PASS"
+    else -> "INCONCLUSIVE"
+}
+
 private enum class AssistantKind { AUTO, BLUETOOTH, CONFIRM, FLASH, MICROPHONE, CAMERA, TOUCH, MULTITOUCH, VOLUME, SENSOR, CHARGER, DISPLAY, POWER }
 private data class AssistantStep(val id: String, val title: String, val group: String, val kind: AssistantKind, val instruction: String)
 
@@ -466,14 +472,20 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
         if (!hardwareReady) return@LaunchedEffect
         when (current.kind) {
             AssistantKind.BLUETOOTH -> {
-                val manager = context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
-                val adapter = runCatching { manager.adapter }.getOrNull()
-                val status = when {
-                    adapter == null -> "UNAVAILABLE" to context.getString(R.string.assistant_bluetooth_adapter_unavailable)
-                    adapter.isEnabled -> "PASS" to "Bluetooth adapter is present and enabled."
-                    else -> "PASS" to "Bluetooth adapter is present and currently disabled."
+                val manager = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
+                val adapter = runCatching { manager?.adapter }.getOrNull()
+                val enabled = runCatching { adapter?.isEnabled }.getOrNull()
+                val status = classifyBluetoothAdapterState(adapter != null, enabled)
+                val details = when (status) {
+                    "UNAVAILABLE" -> context.getString(R.string.assistant_bluetooth_adapter_unavailable)
+                    "PASS" -> "Bluetooth adapter is present and enabled; pairing and connection were not tested."
+                    else -> if (adapter != null && enabled == false) {
+                        "Bluetooth adapter is present but disabled; radio functionality was not verified."
+                    } else {
+                        "Bluetooth adapter state could not be read; functionality was not verified."
+                    }
                 }
-                advance(status.first, status.second)
+                advance(status, details)
             }
             AssistantKind.FLASH -> {
                 val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
