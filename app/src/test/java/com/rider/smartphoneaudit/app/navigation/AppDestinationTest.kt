@@ -19,6 +19,13 @@ class AppDestinationTest {
     }
 
     @Test
+    fun everyDeclaredDestinationResolvesToItsOwnRoute() {
+        AppDestination.entries.forEach { destination ->
+            assertEquals(destination.route, AppDestination.resolve(destination.route))
+        }
+    }
+
+    @Test
     fun unknownNavigationRequestsFallBackToDashboard() {
         assertEquals(AppDestination.startRoute, AppDestination.resolve("missing_route"))
         assertEquals(AppDestination.REPAIR_SHOP.route, AppDestination.resolve("repair_shop"))
