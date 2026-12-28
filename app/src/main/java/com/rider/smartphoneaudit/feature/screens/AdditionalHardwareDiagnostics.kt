@@ -98,25 +98,36 @@ fun AdditionalHardwareDiagnostics(context: Context) {
     }
 
     var audioMessage by remember { mutableStateOf(context.getString(R.string.audio_test_not_run)) }
-    @Suppress("DEPRECATION")
     fun playAudioTone(stream: Int, successText: String, routeToEarpiece: Boolean = false) {
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val previousMode = audioManager.mode
-        val previousSpeakerphone = audioManager.isSpeakerphoneOn
-        var routed = false
+        val previousCommunicationDevice = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) audioManager.communicationDevice else null
+        @Suppress("DEPRECATION")
+        val previousSpeakerphone = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) audioManager.isSpeakerphoneOn else false
         var tone: ToneGenerator? = null
+
+        fun restoreAudioRoute() {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                if (previousCommunicationDevice != null) audioManager.setCommunicationDevice(previousCommunicationDevice)
+                else audioManager.clearCommunicationDevice()
+            } else {
+                @Suppress("DEPRECATION")
+                audioManager.isSpeakerphoneOn = previousSpeakerphone
+            }
+            audioManager.mode = previousMode
+        }
+
         try {
             if (routeToEarpiece) {
                 audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     val earpiece = audioManager.availableCommunicationDevices.firstOrNull {
                         it.type == android.media.AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
-                    }
-                    if (earpiece != null) routed = audioManager.setCommunicationDevice(earpiece)
+                    } ?: throw IllegalStateException("The earpiece is not available for communication routing.")
+                    check(audioManager.setCommunicationDevice(earpiece)) { "Could not route audio to the earpiece." }
                 } else {
                     @Suppress("DEPRECATION")
-                    run { audioManager.isSpeakerphoneOn = false }
-                    routed = true
+                    audioManager.isSpeakerphoneOn = false
                 }
             }
             tone = ToneGenerator(stream, 85)
@@ -124,35 +135,23 @@ fun AdditionalHardwareDiagnostics(context: Context) {
             if (!started) {
                 tone.release()
                 audioMessage = context.getString(R.string.audio_test_unavailable)
-                if (routeToEarpiece) {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) audioManager.clearCommunicationDevice()
-                    @Suppress("DEPRECATION")
-                    run { audioManager.isSpeakerphoneOn = previousSpeakerphone }
-                    audioManager.mode = previousMode
-                }
+                if (routeToEarpiece) restoreAudioRoute()
             } else {
                 audioMessage = successText
                 val activeTone = tone
                 scope.launch {
-                    delay(750)
-                    activeTone.stopTone()
-                    activeTone.release()
-                    if (routeToEarpiece) {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) audioManager.clearCommunicationDevice()
-                        @Suppress("DEPRECATION")
-                        run { audioManager.isSpeakerphoneOn = previousSpeakerphone }
-                        audioManager.mode = previousMode
+                    try {
+                        delay(750)
+                        activeTone.stopTone()
+                    } finally {
+                        activeTone.release()
+                        if (routeToEarpiece) restoreAudioRoute()
                     }
                 }
             }
         } catch (_: Exception) {
             runCatching { tone?.release() }
-            if (routeToEarpiece) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) runCatching { audioManager.clearCommunicationDevice() }
-                @Suppress("DEPRECATION")
-                runCatching { audioManager.isSpeakerphoneOn = previousSpeakerphone }
-                audioManager.mode = previousMode
-            }
+            if (routeToEarpiece) runCatching { restoreAudioRoute() }
             audioMessage = context.getString(R.string.audio_test_unavailable)
         }
     }
