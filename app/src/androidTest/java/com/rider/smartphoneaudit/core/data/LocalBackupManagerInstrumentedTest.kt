@@ -413,4 +413,24 @@ class LocalBackupManagerInstrumentedTest {
     }
 
 
+
+    @Test
+    fun exportRejectsOrphanedRecordsInsteadOfSilentlyDroppingThem() = runBlocking {
+        val database = newDatabase()
+        try {
+            database.customerDao().insert(CustomerEntity(name = "Valid customer"))
+            database.inspectionDao().insert(
+                InspectionSessionEntity(deviceId = 9999L, title = "Orphan inspection")
+            )
+
+            val error = runCatching { LocalBackupManager.exportJson(database) }.exceptionOrNull()
+
+            assertTrue(error is IllegalArgumentException)
+            assertTrue(error?.message.orEmpty().contains("missing device"))
+        } finally {
+            database.close()
+        }
+    }
+
+
 }
