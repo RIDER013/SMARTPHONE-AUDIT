@@ -319,18 +319,7 @@ fun AdvancedTouchDiagnostics() {
             onDismissRequest = { showFullTouchGrid = false },
             properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
-            val dialogView = LocalView.current
-            val dialogWindow = (dialogView.parent as? DialogWindowProvider)?.window
-            val oldSystemUi = dialogWindow?.decorView?.systemUiVisibility ?: 0
-            SideEffect {
-                dialogWindow?.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
-                dialogWindow?.decorView?.systemUiVisibility =
-                    View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
-                        View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-            }
-            DisposableEffect(dialogWindow) {
-                onDispose { dialogWindow?.decorView?.systemUiVisibility = oldSystemUi }
-            }
+            ImmersiveDialogSystemUi()
             Column(
                 Modifier.fillMaxSize().background(Color.Black).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
