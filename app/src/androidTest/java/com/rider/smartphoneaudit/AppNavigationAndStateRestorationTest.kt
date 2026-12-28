@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodes
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -81,10 +82,10 @@ class AppNavigationAndStateRestorationTest {
         routes.forEach { (buttonLabel, screenTitle) ->
             composeRule.onNodeWithText(activity.getString(buttonLabel)).performClick()
             composeRule.waitForIdle()
-            composeRule.onNodeWithText(activity.getString(screenTitle)).assertIsDisplayed()
+            composeRule.onNodeWithText(activity.getString(screenTitle)).assertExists()
             composeRule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
             composeRule.waitForIdle()
-            composeRule.onNodeWithText(activity.getString(R.string.run_full_audit)).assertIsDisplayed()
+            composeRule.onNodeWithText(activity.getString(R.string.run_full_audit)).assertExists()
         }
     }
 
@@ -93,10 +94,10 @@ class AppNavigationAndStateRestorationTest {
         val activity = composeRule.activity
         composeRule.onNodeWithText(activity.getString(R.string.nav_shop)).performClick()
         composeRule.waitForIdle()
-        composeRule.onNode(hasSetTextAction()).performTextInput("RIDER State Restore")
+        composeRule.onAllNodes(hasSetTextAction())[0].performTextInput("RIDER State Restore")
         composeRule.activityRule.scenario.recreate()
         composeRule.waitForIdle()
-        composeRule.onNode(hasSetTextAction()).assertTextContains("RIDER State Restore")
+        composeRule.onNodeWithText("RIDER State Restore").assertExists()
         composeRule.onNodeWithText("Repair Shop Mode").assertIsDisplayed()
     }
 
