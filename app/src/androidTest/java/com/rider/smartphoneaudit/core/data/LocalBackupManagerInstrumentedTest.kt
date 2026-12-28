@@ -345,4 +345,72 @@ class LocalBackupManagerInstrumentedTest {
     }
 
 
+
+    @Test
+    fun mergeWithoutPdfBytesUsesMissingPlaceholderInsteadOfExistingLocalPdf() = runBlocking {
+        val source = newDatabase()
+        val target = newDatabase()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val targetReports = File(context.cacheDir, "backup-merge-missing-${System.nanoTime()}").apply { mkdirs() }
+        try {
+            seedDatabase(source)
+            seedDatabase(target)
+            val existing = target.reportRecordDao().getAll().single()
+            val existingPdf = File(targetReports, existing.fileName).apply {
+                writeBytes("%PDF-1.4\\nTARGET PDF".toByteArray(Charsets.US_ASCII))
+            }
+
+            // No reportsDirectory means this legacy-style backup contains metadata but no PDF bytes.
+            val json = LocalBackupManager.exportJson(source)
+            LocalBackupManager.restoreJson(target, json, BackupRestoreMode.MERGE, targetReports)
+
+            val reports = target.reportRecordDao().getAll()
+            assertEquals(2, reports.size)
+            assertEquals(2, reports.map { it.fileName }.distinct().size)
+            val imported = reports.single { it.id != existing.id }
+            assertTrue(imported.fileName.startsWith("missing-"))
+            assertTrue(!File(targetReports, imported.fileName).exists())
+            assertTrue(existingPdf.readBytes().contentEquals("%PDF-1.4\\nTARGET PDF".toByteArray(Charsets.US_ASCII)))
+        } finally {
+            source.close()
+            target.close()
+            targetReports.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun repairCustomerMustMatchLinkedDeviceCustomerOnExportAndRestore() = runBlocking {
+        val source = newDatabase()
+        val target = newDatabase()
+        try {
+            seedDatabase(source)
+            val validJson = LocalBackupManager.exportJson(source)
+            val secondCustomerId = source.customerDao().insert(CustomerEntity(name = "Different customer"))
+            val repair = source.repairRecordDao().getAll().single()
+            source.repairRecordDao().update(repair.copy(customerId = secondCustomerId))
+
+            val exportError = runCatching { LocalBackupManager.exportJson(source) }.exceptionOrNull()
+            assertTrue(exportError is IllegalArgumentException)
+
+            val invalidRoot = JSONObject(validJson)
+            invalidRoot.getJSONArray("customers").put(
+                JSONObject().put("id", secondCustomerId).put("name", "Different customer").put("phone", "").put("createdAt", 2000L)
+            )
+            invalidRoot.getJSONArray("repairs").getJSONObject(0).put("customerId", secondCustomerId)
+            target.customerDao().insert(CustomerEntity(name = "Keep existing data"))
+
+            val restoreError = runCatching {
+                LocalBackupManager.restoreJson(target, invalidRoot.toString(), BackupRestoreMode.REPLACE)
+            }.exceptionOrNull()
+
+            assertTrue(restoreError is IllegalArgumentException)
+            assertEquals("Keep existing data", target.customerDao().getAll().single().name)
+            assertEquals(0, target.deviceDao().getAll().size)
+        } finally {
+            source.close()
+            target.close()
+        }
+    }
+
+
 }
