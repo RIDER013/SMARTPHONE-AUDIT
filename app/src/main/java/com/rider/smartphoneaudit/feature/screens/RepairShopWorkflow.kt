@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.room.withTransaction
 import com.rider.smartphoneaudit.core.data.*
+import com.rider.smartphoneaudit.core.domain.nextRepairStatus
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -455,12 +456,7 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
                         scope.launch { db.repairRecordDao().update(job.copy(technician = editedTechnician, workSummary = editedSummary, notes = editedNotes, updatedAt = System.currentTimeMillis())) }
                     }, modifier = Modifier.fillMaxWidth()) { Text(auditText("Save job details")) }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        val next = when (job.status) {
-                            "OPEN" -> "IN_PROGRESS"
-                            "IN_PROGRESS" -> "READY"
-                            "READY" -> "CLOSED"
-                            else -> "CLOSED"
-                        }
+                        val next = nextRepairStatus(job.status)
                         OutlinedButton(enabled = job.status != "CLOSED", onClick = {
                             scope.launch { db.repairRecordDao().update(job.copy(status = next, updatedAt = System.currentTimeMillis())) }
                         }) { Text(if (job.status == "CLOSED") stringResource(R.string.status_closed) else stringResource(R.string.move_to_status, when (next) { "IN_PROGRESS" -> stringResource(R.string.status_in_progress); "READY" -> stringResource(R.string.status_ready); else -> stringResource(R.string.status_closed) })) }
