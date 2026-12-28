@@ -81,6 +81,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
@@ -531,16 +533,36 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
                     if (cameraId == null) advance("UNAVAILABLE", "The requested camera is not exposed on this device.")
                     else {
                         try {
-                            cameraManager.openCamera(cameraId, object : CameraDevice.StateCallback() {
-                                override fun onOpened(camera: CameraDevice) {
-                                    camera.close()
-                                    hardwareReady = false
-                                    message = "Camera opened successfully. Did the ${if (current.id == "camera.front") "front" else "rear"} camera activate?"
+                            val opened = withTimeoutOrNull(10_000L) {
+                                suspendCancellableCoroutine { continuation ->
+                                    try {
+                                        cameraManager.openCamera(cameraId, object : CameraDevice.StateCallback() {
+                                            override fun onOpened(camera: CameraDevice) {
+                                                camera.close()
+                                                if (continuation.isActive) continuation.resumeWith(Result.success(Unit))
+                                            }
+                                            override fun onDisconnected(camera: CameraDevice) {
+                                                camera.close()
+                                                if (continuation.isActive) continuation.resumeWith(Result.failure(IllegalStateException("Camera disconnected during initialization.")))
+                                            }
+                                            override fun onError(camera: CameraDevice, error: Int) {
+                                                camera.close()
+                                                if (continuation.isActive) continuation.resumeWith(Result.failure(IllegalStateException("Camera initialization error: $error.")))
+                                            }
+                                        }, Handler(Looper.getMainLooper()))
+                                    } catch (error: Exception) {
+                                        if (continuation.isActive) continuation.resumeWith(Result.failure(error))
+                                    }
                                 }
-                                override fun onDisconnected(camera: CameraDevice) { camera.close(); scope.launch { advance("INCONCLUSIVE", "Camera disconnected during initialization.") } }
-                                override fun onError(camera: CameraDevice, error: Int) { camera.close(); scope.launch { advance("INCONCLUSIVE", "Camera initialization error: $error.") } }
-                            }, Handler(Looper.getMainLooper()))
+                            }
+                            if (opened == null) {
+                                advance("INCONCLUSIVE", "Camera did not finish opening within 10 seconds.")
+                            } else {
+                                hardwareReady = false
+                                message = "Camera opened successfully. Did the ${if (current.id == "camera.front") "front" else "rear"} camera activate?"
+                            }
                         } catch (error: Exception) {
+                            if (error is CancellationException) throw error
                             advance("INCONCLUSIVE", "Camera could not be opened: ${error.localizedMessage ?: "unknown error"}")
                         }
                     }
