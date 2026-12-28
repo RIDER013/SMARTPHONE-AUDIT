@@ -707,28 +707,39 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
                         return@launch
                     }
                     val oldMode = audio.mode
-                    @Suppress("DEPRECATION") val oldSpeaker = audio.isSpeakerphoneOn
+                    val oldCommunicationDevice = if (Build.VERSION.SDK_INT >= 31) audio.communicationDevice else null
+                    @Suppress("DEPRECATION")
+                    val oldSpeaker = if (Build.VERSION.SDK_INT < 31) audio.isSpeakerphoneOn else false
                     try {
                         if (current.id == "audio.earpiece") {
                             audio.mode = AudioManager.MODE_IN_COMMUNICATION
-                            val routedToReceiver = if (Build.VERSION.SDK_INT >= 31) {
-                                val receiver = audio.availableCommunicationDevices.firstOrNull { it.type == android.media.AudioDeviceInfo.TYPE_BUILTIN_EARPIECE }
-                                receiver?.let { audio.setCommunicationDevice(it) } == true
-                            } else false
-                            if (!routedToReceiver) {
+                            if (Build.VERSION.SDK_INT >= 31) {
+                                val receiver = audio.availableCommunicationDevices.firstOrNull {
+                                    it.type == android.media.AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
+                                } ?: throw IllegalStateException("The earpiece is not available for communication routing.")
+                                check(audio.setCommunicationDevice(receiver)) { "Could not route audio to the earpiece." }
+                            } else {
                                 @Suppress("DEPRECATION")
-                                run { audio.isSpeakerphoneOn = false }
+                                audio.isSpeakerphoneOn = false
                             }
                         }
                         val tone = ToneGenerator(if (current.id == "audio.earpiece") AudioManager.STREAM_VOICE_CALL else AudioManager.STREAM_MUSIC, 85)
-                        tone.startTone(ToneGenerator.TONE_PROP_BEEP, 900)
-                        delay(1000)
-                        tone.stopTone()
-                        tone.release()
+                        try {
+                            check(tone.startTone(ToneGenerator.TONE_PROP_BEEP, 900)) { "The audio tone could not be started." }
+                            delay(1000)
+                            tone.stopTone()
+                        } finally {
+                            tone.release()
+                        }
                     } finally {
                         if (current.id == "audio.earpiece") {
-                            if (Build.VERSION.SDK_INT >= 31) audio.clearCommunicationDevice()
-                            @Suppress("DEPRECATION") run { audio.isSpeakerphoneOn = oldSpeaker }
+                            if (Build.VERSION.SDK_INT >= 31) {
+                                if (oldCommunicationDevice != null) audio.setCommunicationDevice(oldCommunicationDevice)
+                                else audio.clearCommunicationDevice()
+                            } else {
+                                @Suppress("DEPRECATION")
+                                audio.isSpeakerphoneOn = oldSpeaker
+                            }
                             audio.mode = oldMode
                         }
                     }
