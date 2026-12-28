@@ -243,4 +243,27 @@ class LocalBackupManagerInstrumentedTest {
             restoredReports.deleteRecursively()
         }
     }
+    @Test
+    fun unknownRepairStatusIsRejectedBeforeReplaceChangesDatabase() = runBlocking {
+        val source = newDatabase()
+        val target = newDatabase()
+        try {
+            seedDatabase(source)
+            val root = JSONObject(LocalBackupManager.exportJson(source))
+            root.getJSONArray("repairs").getJSONObject(0).put("status", "WAITING_FOR_UNKNOWN_STATE")
+            target.customerDao().insert(CustomerEntity(name = "Keep existing data"))
+
+            val error = runCatching {
+                LocalBackupManager.restoreJson(target, root.toString(), BackupRestoreMode.REPLACE)
+            }.exceptionOrNull()
+
+            assertTrue(error is IllegalArgumentException)
+            assertEquals("Keep existing data", target.customerDao().getAll().single().name)
+            assertEquals(0, target.deviceDao().getAll().size)
+        } finally {
+            source.close()
+            target.close()
+        }
+    }
+
 }
