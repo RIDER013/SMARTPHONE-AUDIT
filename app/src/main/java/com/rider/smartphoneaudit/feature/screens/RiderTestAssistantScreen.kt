@@ -161,7 +161,9 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
     var devicePickerExpanded by rememberSaveable { mutableStateOf(false) }
     var permissionDenied by rememberSaveable { mutableStateOf(false) }
     var permissionPermanent by rememberSaveable { mutableStateOf(false) }
-    var permissionAsked by rememberSaveable { mutableStateOf(false) }
+    var cameraPermissionPreviouslyRequested by rememberSaveable { mutableStateOf(false) }
+    var microphonePermissionPreviouslyRequested by rememberSaveable { mutableStateOf(false) }
+    var bluetoothPermissionPreviouslyRequested by rememberSaveable { mutableStateOf(false) }
     var showPermissionSettingsDialog by rememberSaveable { mutableStateOf(false) }
     var hardwareReady by rememberSaveable { mutableStateOf(false) }
     var sensorDetected by rememberSaveable { mutableStateOf(false) }
@@ -234,7 +236,6 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
             permissionDenied = false
             permissionPermanent = false
         }
-        permissionAsked = false
         sensorDetected = false
         sensorReading = ""
         volumeUp = false
@@ -413,10 +414,12 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
     }
 
     val cameraPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) { permissionDenied = false; hardwareReady = true }
+        val wasPreviouslyRequested = cameraPermissionPreviouslyRequested
+        cameraPermissionPreviouslyRequested = true
+        if (granted) { permissionDenied = false; permissionPermanent = false; hardwareReady = true }
         else {
             permissionDenied = true
-            permissionPermanent = !shouldShowRequestPermissionRationale(context, Manifest.permission.CAMERA)
+            permissionPermanent = shouldOpenAppSettingsAfterDenial(wasPreviouslyRequested, shouldShowRequestPermissionRationale(context, Manifest.permission.CAMERA))
             scope.launch {
                 advance("SKIPPED", "Camera permission was denied when this test started.")
                 if (permissionPermanent) showPermissionSettingsDialog = true
@@ -424,10 +427,12 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
         }
     }
     val micPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) { permissionDenied = false; hardwareReady = true }
+        val wasPreviouslyRequested = microphonePermissionPreviouslyRequested
+        microphonePermissionPreviouslyRequested = true
+        if (granted) { permissionDenied = false; permissionPermanent = false; hardwareReady = true }
         else {
             permissionDenied = true
-            permissionPermanent = !shouldShowRequestPermissionRationale(context, Manifest.permission.RECORD_AUDIO)
+            permissionPermanent = shouldOpenAppSettingsAfterDenial(wasPreviouslyRequested, shouldShowRequestPermissionRationale(context, Manifest.permission.RECORD_AUDIO))
             scope.launch {
                 advance("SKIPPED", "Microphone permission was denied when this test started.")
                 if (permissionPermanent) showPermissionSettingsDialog = true
@@ -435,10 +440,12 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
         }
     }
     val bluetoothPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) { permissionDenied = false; hardwareReady = true }
+        val wasPreviouslyRequested = bluetoothPermissionPreviouslyRequested
+        bluetoothPermissionPreviouslyRequested = true
+        if (granted) { permissionDenied = false; permissionPermanent = false; hardwareReady = true }
         else {
             permissionDenied = true
-            permissionPermanent = !shouldShowRequestPermissionRationale(context, Manifest.permission.BLUETOOTH_CONNECT)
+            permissionPermanent = shouldOpenAppSettingsAfterDenial(wasPreviouslyRequested, shouldShowRequestPermissionRationale(context, Manifest.permission.BLUETOOTH_CONNECT))
             scope.launch {
                 advance("SKIPPED", "Nearby-device permission was denied when Bluetooth status was checked.")
                 if (permissionPermanent) showPermissionSettingsDialog = true
@@ -688,7 +695,6 @@ fun RiderTestAssistantScreen(db: AuditDatabase, context: Context, navigate: (Str
 
     fun requestPermissionForCurrent() {
         val current = step ?: return
-        permissionAsked = true
         when (current.kind) {
             AssistantKind.BLUETOOTH -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) bluetoothPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT) else hardwareReady = true
             AssistantKind.FLASH -> {
