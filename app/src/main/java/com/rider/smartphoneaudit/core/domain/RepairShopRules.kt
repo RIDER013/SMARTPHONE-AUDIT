@@ -11,3 +11,11 @@ fun nextRepairStatus(status: String): String = when (status.uppercase()) {
     "CLOSED" -> "CLOSED"
     else -> "CLOSED"
 }
+
+internal fun isValidRepairLink(
+    customerId: Long,
+    deviceCustomerId: Long?,
+    deviceId: Long,
+    linkedInspectionDeviceId: Long?
+): Boolean = deviceCustomerId == customerId &&
+    (linkedInspectionDeviceId == null || linkedInspectionDeviceId == deviceId)
