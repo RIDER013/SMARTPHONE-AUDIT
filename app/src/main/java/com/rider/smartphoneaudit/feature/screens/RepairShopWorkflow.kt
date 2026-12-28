@@ -90,10 +90,14 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
     var jobSearch by rememberSaveable { mutableStateOf("") }
     var jobStatusFilter by rememberSaveable { mutableStateOf("ALL") }
     var message by rememberSaveable { mutableStateOf(context.getString(R.string.shop_initial_message)) }
-    var pendingDeleteCustomer by remember { mutableStateOf<CustomerEntity?>(null) }
-    var pendingDeleteDevice by remember { mutableStateOf<DeviceEntity?>(null) }
-    var pendingDeleteJob by remember { mutableStateOf<RepairRecordEntity?>(null) }
-    var pendingDeleteNote by remember { mutableStateOf<TechnicianNoteEntity?>(null) }
+    var pendingDeleteCustomerId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var pendingDeleteDeviceId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var pendingDeleteJobId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var pendingDeleteNoteId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val pendingDeleteCustomerId = customer.ids.firstOrNull { it.id == pendingDeleteCustomerId }
+    val pendingDeleteDevice = allDevices.firstOrNull { it.id == pendingDeleteDeviceId }
+    val pendingDeleteJob = repairs.firstOrNull { it.id == pendingDeleteJobId }
+    val pendingDeleteNoteId = note.ids.firstOrNull { it.id == pendingDeleteNoteId }
 
     val customerById = remember(customers) { customers.associateBy { it.id } }
     val deviceById = remember(allDevices) { allDevices.associateBy { it.id } }
@@ -130,7 +134,7 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
     }.sortedByDescending { it.updatedAt }
 
     if (pendingDeleteCustomer != null) AlertDialog(
-        onDismissRequest = { pendingDeleteCustomer = null },
+        onDismissRequest = { pendingDeleteCustomerId = null },
         title = { Text(auditText("Delete customer and linked records?")) },
         text = { Text(auditText("This permanently deletes this customer, their devices, inspections, test results, repair jobs and technician notes from this phone.")) },
         confirmButton = {
@@ -170,15 +174,15 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
                     } catch (error: Exception) {
                         message = context.getString(R.string.delete_failed, error.localizedMessage ?: context.getString(R.string.database_error))
                     }
-                    pendingDeleteCustomer = null
+                    pendingDeleteCustomerId = null
                 }
             }) { Text(auditText("Delete records")) }
         },
-        dismissButton = { TextButton(onClick = { pendingDeleteCustomer = null }) { Text(auditText("Cancel")) } }
+        dismissButton = { TextButton(onClick = { pendingDeleteCustomerId = null }) { Text(auditText("Cancel")) } }
     )
 
     if (pendingDeleteDevice != null) AlertDialog(
-        onDismissRequest = { pendingDeleteDevice = null },
+        onDismissRequest = { pendingDeleteDeviceId = null },
         title = { Text(auditText("Delete device and linked records?")) },
         text = { Text(auditText("This removes the device, its inspection sessions and test results, repair jobs and linked technician notes.")) },
         confirmButton = {
@@ -209,15 +213,15 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
                     } catch (error: Exception) {
                         message = context.getString(R.string.device_delete_failed, error.localizedMessage ?: context.getString(R.string.database_error))
                     }
-                    pendingDeleteDevice = null
+                    pendingDeleteDeviceId = null
                 }
             }) { Text(auditText("Delete device")) }
         },
-        dismissButton = { TextButton(onClick = { pendingDeleteDevice = null }) { Text(auditText("Cancel")) } }
+        dismissButton = { TextButton(onClick = { pendingDeleteDeviceId = null }) { Text(auditText("Cancel")) } }
     )
 
     if (pendingDeleteJob != null) AlertDialog(
-        onDismissRequest = { pendingDeleteJob = null },
+        onDismissRequest = { pendingDeleteJobId = null },
         title = { Text(auditText("Delete job?")) },
         text = { Text(auditText("This permanently deletes the selected service job.")) },
         confirmButton = {
@@ -226,14 +230,14 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
                 if (job != null) scope.launch {
                     db.repairRecordDao().deleteById(job.id)
                     message = context.getString(R.string.service_intake_saved)
-                    pendingDeleteJob = null
+                    pendingDeleteJobId = null
                 }
             }) { Text(auditText("Delete job")) }
         },
-        dismissButton = { TextButton(onClick = { pendingDeleteJob = null }) { Text(auditText("Cancel")) } }
+        dismissButton = { TextButton(onClick = { pendingDeleteJobId = null }) { Text(auditText("Cancel")) } }
     )
     if (pendingDeleteNote != null) AlertDialog(
-        onDismissRequest = { pendingDeleteNote = null },
+        onDismissRequest = { pendingDeleteNoteId = null },
         title = { Text(auditText("Delete note?")) },
         text = { Text(auditText("This permanently deletes the selected technician note.")) },
         confirmButton = {
@@ -241,11 +245,11 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
                 val note = pendingDeleteNote
                 if (note != null) scope.launch {
                     db.technicianNoteDao().deleteById(note.id)
-                    pendingDeleteNote = null
+                    pendingDeleteNoteId = null
                 }
             }) { Text(auditText("Delete note")) }
         },
-        dismissButton = { TextButton(onClick = { pendingDeleteNote = null }) { Text(auditText("Cancel")) } }
+        dismissButton = { TextButton(onClick = { pendingDeleteNoteId = null }) { Text(auditText("Cancel")) } }
     )
 
     Column(
@@ -286,7 +290,7 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
                             editCustomerName = customer.name
                             editCustomerPhone = customer.phone
                         }) { Text(if (selectedCustomerId == customer.id) stringResource(R.string.selected) else stringResource(R.string.open_customer)) }
-                        TextButton(onClick = { pendingDeleteCustomer = customer }) { Text(auditText("Delete")) }
+                        TextButton(onClick = { pendingDeleteCustomerId = customer.id }) { Text(auditText("Delete")) }
                     }
                 }
             }
@@ -353,7 +357,7 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
                                     message = context.getString(R.string.device_label_updated)
                                 }
                             }, modifier = Modifier.fillMaxWidth()) { Text(auditText("Save device details")) }
-                            TextButton(onClick = { pendingDeleteDevice = device }) { Text(auditText("Delete this device and its history")) }
+                            TextButton(onClick = { pendingDeleteDeviceId = device.id }) { Text(auditText("Delete this device and its history")) }
                             Text(auditText("Inspection history"), style = MaterialTheme.typography.labelLarge)
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 listOf("ALL", "COMPLETED", "IN_PROGRESS").forEach { filter ->
@@ -501,7 +505,7 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
                         Text(stringResource(R.string.customer_acknowledgement_recorded, DateFormat.getDateTimeInstance().format(Date(job.acknowledgementAt))))
                     }
                     Text(auditText("Acknowledgement records receipt/confirmation only; it is not a legal certification."), style = MaterialTheme.typography.bodySmall)
-                    TextButton(onClick = { pendingDeleteJob = job }) { Text(auditText("Delete job record")) }
+                    TextButton(onClick = { pendingDeleteJobId = job.id }) { Text(auditText("Delete job record")) }
                 }
             }
         }
@@ -545,7 +549,7 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
                 Column(Modifier.padding(12.dp)) {
                     Text(note.note)
                     Text(stringResource(R.string.note_customer_device_date, note.customerId?.toString() ?: "—", note.deviceId?.toString() ?: "—", DateFormat.getDateTimeInstance().format(Date(note.createdAt))), style = MaterialTheme.typography.bodySmall)
-                    TextButton(onClick = { pendingDeleteNote = note }) { Text(auditText("Delete note")) }
+                    TextButton(onClick = { pendingDeleteNoteId = note.id }) { Text(auditText("Delete note")) }
                 }
             }
         }
