@@ -305,7 +305,7 @@ fun RepairIntelligenceWorkflowScreen(db: AuditDatabase, navigate: (String) -> Un
     val scope = rememberCoroutineScope()
     var beforeId by rememberSaveable { mutableLongStateOf(0L) }
     var afterId by rememberSaveable { mutableLongStateOf(0L) }
-    var results by rememberSaveable { mutableStateOf<List<ComparisonItem>>(emptyList()) }
+    var results by remember { mutableStateOf<List<ComparisonItem>>(emptyList()) }
     var message by rememberSaveable { mutableStateOf(context.getString(R.string.compare_same_device_required)) }
     var daysText by rememberSaveable { mutableStateOf("7") }
     var note by rememberSaveable { mutableStateOf("") }
