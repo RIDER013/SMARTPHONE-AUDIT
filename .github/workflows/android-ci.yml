@@ -60,6 +60,8 @@ jobs:
           sudo chmod 0666 /dev/kvm
           ls -l /dev/kvm
           test -r /dev/kvm && test -w /dev/kvm
+      - name: Start ADB server before emulator boot
+        run: adb start-server
       - name: Install and launch release and debug APKs on Android emulator
         uses: ReactiveCircus/android-emulator-runner@v2
         with:
