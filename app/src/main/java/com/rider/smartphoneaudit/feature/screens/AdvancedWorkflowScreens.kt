@@ -242,6 +242,39 @@ private fun sharePassport(context: Context, file: File) {
     context.startActivity(Intent.createChooser(send, context.getString(R.string.share_device_passport)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
+internal fun wrapPassportPdfLine(raw: String, paint: Paint, maxWidth: Float): List<String> {
+    require(maxWidth > 0f) { "maxWidth must be positive" }
+    if (raw.isBlank()) return listOf("")
+    val lines = mutableListOf<String>()
+    var current = ""
+
+    fun appendSegment(segment: String) {
+        val candidate = if (current.isEmpty()) segment else "$current $segment"
+        if (current.isNotEmpty() && paint.measureText(candidate) > maxWidth) {
+            lines += current
+            current = segment
+        } else {
+            current = candidate
+        }
+    }
+
+    raw.trim().split(Regex("\\s+")).forEach { word ->
+        var segment = ""
+        word.codePoints().toArray().forEach { codePoint ->
+            val character = String(Character.toChars(codePoint))
+            if (segment.isNotEmpty() && paint.measureText(segment + character) > maxWidth) {
+                appendSegment(segment)
+                segment = character
+            } else {
+                segment += character
+            }
+        }
+        if (segment.isNotEmpty()) appendSegment(segment)
+    }
+    if (current.isNotEmpty()) lines += current
+    return lines
+}
+
 private fun renderPassportPdf(
     context: Context, pdf: PdfDocument, file: File, session: InspectionSessionEntity, device: DeviceEntity?,
     records: List<AuditTestRecordEntity>, reference: String, qrPayload: String, appVersion: String,
@@ -253,15 +286,11 @@ private fun renderPassportPdf(
     var y = 42f
     fun nextPage() { pdf.finishPage(page); pageNumber++; page = pdf.startPage(PdfDocument.PageInfo.Builder(595, 842, pageNumber).create()); y = 42f }
     fun line(raw: String) {
-        var current = ""
-        raw.split(Regex("\\s+")).forEach { word ->
-            val candidate = if (current.isEmpty()) word else current + " " + word
-            if (paint.measureText(candidate) > 520f && current.isNotEmpty()) {
-                if (y > 790f) nextPage()
-                page.canvas.drawText(current, 36f, y, paint); y += 17f; current = word
-            } else current = candidate
+        wrapPassportPdfLine(raw, paint, 520f).forEach { wrapped ->
+            if (y > 790f) nextPage()
+            page.canvas.drawText(wrapped, 36f, y, paint)
+            y += 17f
         }
-        if (current.isNotEmpty()) { if (y > 790f) nextPage(); page.canvas.drawText(current, 36f, y, paint); y += 17f }
     }
     val deviceLabel = ReportRedactionPolicy.deviceLabel(includeIds, device?.manufacturer.orEmpty(), device?.model.orEmpty())
     line(context.getString(R.string.pdf_report_heading))
