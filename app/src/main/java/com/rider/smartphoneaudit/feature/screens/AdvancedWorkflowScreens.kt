@@ -363,7 +363,7 @@ fun RepairIntelligenceWorkflowScreen(db: AuditDatabase, navigate: (String) -> Un
                 }) { Text(stringResource(R.string.compare_load_saved)) }
             }
         }
-        Divider()
+        HorizontalDivider()
         Text(stringResource(R.string.retest_reminders), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
         sessions.forEach { session ->
             FilterChip(beforeId == session.id, onClick = { beforeId = session.id }, label = { Text(stringResource(R.string.session_button, session.id, session.title)) })
