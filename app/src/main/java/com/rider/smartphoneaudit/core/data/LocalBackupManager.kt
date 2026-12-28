@@ -2,6 +2,7 @@ package com.rider.smartphoneaudit.core.data
 
 import android.util.Base64
 import androidx.room.withTransaction
+import com.rider.smartphoneaudit.core.domain.isValidRepairStatus
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
@@ -238,7 +239,7 @@ object LocalBackupManager {
         val repairs = array("repairs").objects().map {
             RepairRecordEntity(it.id(), it.getLong("deviceId"), it.nullableLong("inspectionId"), it.requiredString("title"),
                 it.string("notes"), it.string("technician"), it.long("createdAt"), it.nullableLong("customerId"),
-                it.string("customerReportedIssue"), it.string("workSummary"), it.string("status"), it.nullableLong("acknowledgementAt"), it.long("updatedAt"))
+                it.string("customerReportedIssue"), it.string("workSummary"), it.string("status").ifBlank { "OPEN" }, it.nullableLong("acknowledgementAt"), it.long("updatedAt"))
         }
         val notes = array("notes").objects().map {
             TechnicianNoteEntity(it.id(), it.nullableLong("customerId"), it.nullableLong("deviceId"), it.requiredString("note"), it.long("createdAt"))
@@ -315,6 +316,7 @@ object LocalBackupManager {
         require(reminders.all { it.deviceId in deviceIds && it.inspectionId in sessionIds && sessionById.getValue(it.inspectionId).deviceId == it.deviceId }) {
             "A retest reminder references an invalid device or inspection."
         }
+        require(repairs.all { isValidRepairStatus(it.status) }) { "Backup contains an unknown repair job status." }
         require(customers.all { it.name.isNotBlank() } && repairs.all { it.title.isNotBlank() } && notes.all { it.note.isNotBlank() }) {
             "Backup contains an empty required field."
         }
