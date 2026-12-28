@@ -1031,18 +1031,25 @@ internal fun wrapAssistantPdfText(value: String, maxCharacters: Int = 90): List<
         if (paragraph.isBlank()) {
             listOf("")
         } else {
-            val chunks = paragraph.trim().split(Regex("\\s+")).flatMap { word ->
-                if (word.length <= maxCharacters) listOf(word) else word.chunked(maxCharacters)
-            }
             val lines = mutableListOf<String>()
             var current = ""
-            chunks.forEach { word ->
-                val candidate = if (current.isEmpty()) word else "$current $word"
-                if (candidate.length > maxCharacters && current.isNotEmpty()) {
-                    lines += current
-                    current = word
+            paragraph.trim().split(Regex("\\s+")).forEach { word ->
+                if (word.length > maxCharacters) {
+                    if (current.isNotEmpty()) {
+                        lines += current
+                        current = ""
+                    }
+                    val chunks = word.chunked(maxCharacters)
+                    lines += chunks.dropLast(1)
+                    current = chunks.last()
                 } else {
-                    current = candidate
+                    val candidate = if (current.isEmpty()) word else "$current $word"
+                    if (candidate.length > maxCharacters && current.isNotEmpty()) {
+                        lines += current
+                        current = word
+                    } else {
+                        current = candidate
+                    }
                 }
             }
             if (current.isNotEmpty()) lines += current
