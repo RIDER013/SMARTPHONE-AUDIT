@@ -9,5 +9,5 @@ fun nextRepairStatus(status: String): String = when (status.uppercase()) {
     "IN_PROGRESS" -> "READY"
     "READY" -> "CLOSED"
     "CLOSED" -> "CLOSED"
-    else -> "OPEN"
+    else -> "CLOSED"
 }
