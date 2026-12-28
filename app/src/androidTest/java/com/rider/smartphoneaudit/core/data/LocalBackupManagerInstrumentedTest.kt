@@ -266,4 +266,56 @@ class LocalBackupManagerInstrumentedTest {
         }
     }
 
+    @Test
+    fun legacyVersionOneBackupRestoresWithDefaultAssistantProgress() = runBlocking {
+        val source = newDatabase()
+        val restored = newDatabase()
+        try {
+            seedDatabase(source)
+            val root = JSONObject(LocalBackupManager.exportJson(source))
+            root.put("schemaVersion", 1)
+            root.getJSONArray("sessions").getJSONObject(0).apply {
+                remove("assistantIndex")
+                remove("assistantPaused")
+            }
+            root.remove("reports")
+            root.remove("comparisons")
+            root.remove("reminders")
+            root.remove("reportFiles")
+
+            LocalBackupManager.restoreJson(restored, root.toString(), BackupRestoreMode.REPLACE)
+
+            assertEquals(1, restored.inspectionDao().getAll().size)
+            assertEquals(0, restored.inspectionDao().getAll().single().assistantIndex)
+            assertEquals(false, restored.inspectionDao().getAll().single().assistantPaused)
+            assertEquals(0, restored.reportRecordDao().getAll().size)
+        } finally {
+            source.close()
+            restored.close()
+        }
+    }
+
+    @Test
+    fun negativeAssistantProgressIsRejectedBeforeReplaceChangesDatabase() = runBlocking {
+        val source = newDatabase()
+        val target = newDatabase()
+        try {
+            seedDatabase(source)
+            val root = JSONObject(LocalBackupManager.exportJson(source))
+            root.getJSONArray("sessions").getJSONObject(0).put("assistantIndex", -1)
+            target.customerDao().insert(CustomerEntity(name = "Keep existing data"))
+
+            val error = runCatching {
+                LocalBackupManager.restoreJson(target, root.toString(), BackupRestoreMode.REPLACE)
+            }.exceptionOrNull()
+
+            assertTrue(error is IllegalArgumentException)
+            assertEquals("Keep existing data", target.customerDao().getAll().single().name)
+            assertEquals(0, target.deviceDao().getAll().size)
+        } finally {
+            source.close()
+            target.close()
+        }
+    }
+
 }
