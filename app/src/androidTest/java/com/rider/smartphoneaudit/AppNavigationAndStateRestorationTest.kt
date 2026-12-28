@@ -69,4 +69,52 @@ class AppNavigationAndStateRestorationTest {
         composeRule.onNode(hasSetTextAction()).assertExists()
     }
 
+
+    @Test
+    fun dashboardModuleButtonsOpenTheirRoutesAndBackReturnsHome() {
+        val activity = composeRule.activity
+        val routes = listOf(
+            R.string.nav_engines to R.string.core_engines_title,
+            R.string.nav_insights to R.string.intelligence_title,
+            R.string.nav_compare to R.string.repair_intelligence_title
+        )
+        routes.forEach { (buttonLabel, screenTitle) ->
+            composeRule.onNodeWithText(activity.getString(buttonLabel)).performClick()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithText(activity.getString(screenTitle)).assertIsDisplayed()
+            composeRule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            composeRule.waitForIdle()
+            composeRule.onNodeWithText(activity.getString(R.string.run_full_audit)).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun repairShopCustomerInputSurvivesActivityRecreation() {
+        val activity = composeRule.activity
+        composeRule.onNodeWithText(activity.getString(R.string.nav_shop)).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNode(hasSetTextAction()).performTextInput("RIDER State Restore")
+        composeRule.activityRule.scenario.recreate()
+        composeRule.waitForIdle()
+        composeRule.onNode(hasSetTextAction()).assertTextContains("RIDER State Restore")
+        composeRule.onNodeWithText("Repair Shop Mode").assertIsDisplayed()
+    }
+
+    @Test
+    fun hardwareAndPassportBottomTabsOpenAndReturnWithBackNavigation() {
+        val activity = composeRule.activity
+        composeRule.onNodeWithText(activity.getString(R.string.nav_inspect)).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(activity.getString(R.string.hardware_title)).assertIsDisplayed()
+        composeRule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(activity.getString(R.string.nav_passport)).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(activity.getString(R.string.passport_title)).assertIsDisplayed()
+        composeRule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(activity.getString(R.string.run_full_audit)).assertIsDisplayed()
+    }
+
 }
