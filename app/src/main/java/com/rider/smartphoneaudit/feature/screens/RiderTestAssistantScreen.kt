@@ -1100,7 +1100,7 @@ private suspend fun createAssistantPdf(context: Context, db: AuditDatabase, sess
         runCatching {
             val directory = File(context.filesDir, "reports").apply { mkdirs() }
             val reference = UUID.randomUUID().toString()
-            val fileName = "smartphone-audit-assistant-${session.id}-${System.currentTimeMillis()}.pdf"
+            val fileName = "smartphone-audit-assistant-${session.id}-${System.currentTimeMillis()}-${UUID.randomUUID()}.pdf"
             val file = File(directory, fileName)
             val pdf = PdfDocument()
             try {
