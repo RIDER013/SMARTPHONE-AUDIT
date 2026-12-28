@@ -108,14 +108,20 @@ fun AdditionalHardwareDiagnostics(context: Context) {
         var tone: ToneGenerator? = null
 
         fun restoreAudioRoute() {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                if (previousCommunicationDevice != null) audioManager.setCommunicationDevice(previousCommunicationDevice)
-                else audioManager.clearCommunicationDevice()
-            } else {
-                @Suppress("DEPRECATION")
-                audioManager.isSpeakerphoneOn = previousSpeakerphone
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    runCatching {
+                        if (previousCommunicationDevice != null) audioManager.setCommunicationDevice(previousCommunicationDevice)
+                        else audioManager.clearCommunicationDevice()
+                    }
+                } else {
+                    @Suppress("DEPRECATION")
+                    runCatching { audioManager.isSpeakerphoneOn = previousSpeakerphone }
+                }
+            } finally {
+                // A route restoration failure must never prevent restoring the previous mode.
+                runCatching { audioManager.mode = previousMode }
             }
-            audioManager.mode = previousMode
         }
 
         try {
