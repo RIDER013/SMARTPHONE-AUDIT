@@ -1025,6 +1025,32 @@ private fun shouldShowRequestPermissionRationale(context: Context, permission: S
     return false
 }
 
+internal fun wrapAssistantPdfText(value: String, maxCharacters: Int = 90): List<String> {
+    require(maxCharacters > 0) { "maxCharacters must be positive" }
+    return value.split('\n').flatMap { paragraph ->
+        if (paragraph.isBlank()) {
+            listOf("")
+        } else {
+            val chunks = paragraph.trim().split(Regex("\\s+")).flatMap { word ->
+                if (word.length <= maxCharacters) listOf(word) else word.chunked(maxCharacters)
+            }
+            val lines = mutableListOf<String>()
+            var current = ""
+            chunks.forEach { word ->
+                val candidate = if (current.isEmpty()) word else "$current $word"
+                if (candidate.length > maxCharacters && current.isNotEmpty()) {
+                    lines += current
+                    current = word
+                } else {
+                    current = candidate
+                }
+            }
+            if (current.isNotEmpty()) lines += current
+            lines
+        }
+    }
+}
+
 private fun assistantPdfStatus(context: Context, status: String): String = when (status.uppercase()) {
     "PASS", "MEASURED", "GUIDED" -> context.getString(R.string.assistant_passed_recorded)
     "FAIL", "FAILED", "CRITICAL" -> context.getString(R.string.assistant_failed_label)
@@ -1049,14 +1075,16 @@ private suspend fun createAssistantPdf(context: Context, db: AuditDatabase, sess
                 var page = pdf.startPage(PdfDocument.PageInfo.Builder(595, 842, pageNumber).create())
                 var y = 42f
                 fun line(value: String) {
-                    if (y > 790f) {
-                        pdf.finishPage(page)
-                        pageNumber++
-                        page = pdf.startPage(PdfDocument.PageInfo.Builder(595, 842, pageNumber).create())
-                        y = 42f
+                    wrapAssistantPdfText(value).forEach { wrapped ->
+                        if (y > 790f) {
+                            pdf.finishPage(page)
+                            pageNumber++
+                            page = pdf.startPage(PdfDocument.PageInfo.Builder(595, 842, pageNumber).create())
+                            y = 42f
+                        }
+                        page.canvas.drawText(wrapped, 36f, y, paint)
+                        y += 19f
                     }
-                    page.canvas.drawText(value.take(90), 36f, y, paint)
-                    y += 19f
                 }
                 line("SMARTPHONE AUDIT · RIDER")
                 line("RIDER Test Assistant — Offline audit report")
