@@ -84,8 +84,8 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
     var workSummary by rememberSaveable { mutableStateOf("") }
     var serviceNotes by rememberSaveable { mutableStateOf("") }
     var linkedSessionId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var sessionMenu by remember { mutableStateOf(false) }
-    var technicianProfileMenu by remember { mutableStateOf(false) }
+    var sessionMenu by rememberSaveable { mutableStateOf(false) }
+    var technicianProfileMenu by rememberSaveable { mutableStateOf(false) }
     var noteText by rememberSaveable { mutableStateOf("") }
     var jobSearch by rememberSaveable { mutableStateOf("") }
     var jobStatusFilter by rememberSaveable { mutableStateOf("ALL") }
