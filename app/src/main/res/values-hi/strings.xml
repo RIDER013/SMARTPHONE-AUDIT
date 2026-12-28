@@ -669,4 +669,5 @@
     <string name="inspection_section_camera_mic">कैमरा और माइक्रोफ़ोन</string>
     <string name="inspection_section_touch">टच जाँच</string>
     <string name="backup_pdf_info">लोकल बैकअप में PDF फाइलें भी शामिल हैं। सेव की गई रिपोर्ट फाइलों की कुल सीमा 12 MB और पूरे बैकअप की सीमा 20 MB है।</string>
+    <string name="dashboard_audit_summary">%1$d सहेजे गए निरीक्षण · %2$d सफल · %3$d विफल · %4$d छोड़े गए</string>
 </resources>
