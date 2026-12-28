@@ -6,6 +6,7 @@ import android.view.WindowManager
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -56,6 +57,7 @@ import com.rider.smartphoneaudit.R
 import com.rider.smartphoneaudit.core.data.AuditDatabase
 import com.rider.smartphoneaudit.core.data.SettingsRepository
 import com.rider.smartphoneaudit.feature.screens.*
+import com.rider.smartphoneaudit.ui.theme.resolveDarkTheme
 import kotlinx.coroutines.launch
 
 private data class AuditShortcut(val title: String, val detail: String, val icon: ImageVector, val testId: String)
@@ -79,7 +81,7 @@ fun AppNavGraph(screens: Map<String, ModuleScreen>, settingsRepository: Settings
         AppDestination.REPAIR_SHOP.route -> AppDestination.REPAIR_SHOP.route
         else -> AppDestination.DASHBOARD.route
     }
-    val isDark = settings.theme != "LIGHT"
+    val isDark = resolveDarkTheme(settings.theme, isSystemInDarkTheme())
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
