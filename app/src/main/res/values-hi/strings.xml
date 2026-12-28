@@ -194,7 +194,7 @@
     <string name="transform_detected">पैन / पिंच / रोटेट जेस्चर पहचाना गया।</string>
     <string name="try_transform_gesture">उंगलियों को चलाकर, पिंच और रोटेट करके देखें।</string>
     <string name="backup_status_initial">सभी स्थानीय ग्राहक, डिवाइस, जांच, टेस्ट, रिपेयर और तकनीशियन नोट रिकॉर्ड का बैकअप लें।</string>
-    <string name="restore_complete">%1$s रीस्टोर पूरा: %2$d ग्राहक, %3$d डिवाइस, %4$d जांच, %5$d टेस्ट परिणाम, %6$d रिपेयर जॉब और %7$d नोट।</string>
+    <string name="restore_complete">%1$s रीस्टोर पूरा: %2$d ग्राहक, %3$d डिवाइस, %4$d जांच, %5$d टेस्ट परिणाम, %6$d रिपेयर जॉब, %7$d नोट, %8$d PDF रिपोर्ट, %9$d तुलना और %10$d रिमाइंडर।</string>
     <string name="restore_rejected">रीस्टोर अस्वीकार किया गया; मौजूदा रिकॉर्ड आंशिक रूप से आयात नहीं हुए। %1$s</string>
     <string name="invalid_backup_file">अमान्य बैकअप फ़ाइल।</string>
     <string name="backup_exported">बैकअप सफलतापूर्वक निर्यात हुआ। फ़ाइल सुरक्षित रखें।</string>
@@ -668,4 +668,5 @@
     <string name="inspection_section_connectivity">कनेक्टिविटी जाँच</string>
     <string name="inspection_section_camera_mic">कैमरा और माइक्रोफ़ोन</string>
     <string name="inspection_section_touch">टच जाँच</string>
+    <string name="backup_pdf_info">लोकल बैकअप में PDF फाइलें भी शामिल हैं। सेव की गई रिपोर्ट फाइलों की कुल सीमा 12 MB और पूरे बैकअप की सीमा 20 MB है।</string>
 </resources>
