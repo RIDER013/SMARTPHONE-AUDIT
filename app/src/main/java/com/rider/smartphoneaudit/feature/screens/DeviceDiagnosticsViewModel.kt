@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class DeviceDiagnosticsState(
     val wifiSupported: Boolean = false,
@@ -72,8 +73,7 @@ class DeviceDiagnosticsViewModel(application: Application) : AndroidViewModel(ap
     }.getOrDefault(false)
 
     fun startSensorMonitoring() {
-        if (sensorListener != null) return
-        val listener = object : SensorEventListener {
+        val listener = sensorListener ?: object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
                 val now = SystemClock.elapsedRealtime()
                 if (now - (lastSensorUpdate[event.sensor.type] ?: 0L) >= 250L) {
@@ -83,8 +83,9 @@ class DeviceDiagnosticsViewModel(application: Application) : AndroidViewModel(ap
                 }
             }
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
-        }
-        sensorListener = listener
+        }.also { sensorListener = it }
+        // A refresh may discover sensors after the user has already started the test.
+        // Register the existing listener again so newly discovered sensors are not missed.
         _state.value.sensors.forEach { sensorManager.registerListener(listener, it, SensorManager.SENSOR_DELAY_UI) }
     }
 
@@ -150,7 +151,7 @@ class DeviceDiagnosticsViewModel(application: Application) : AndroidViewModel(ap
                 flashCameraId = flashId,
                 refreshedAt = System.currentTimeMillis()
             )
-            if (sensorListener != null) startSensorMonitoring()
+            if (sensorListener != null) withContext(Dispatchers.Main) { startSensorMonitoring() }
         }
     }
 }
