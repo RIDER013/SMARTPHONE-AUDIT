@@ -72,8 +72,8 @@ def code_context(source, current):
                 continue
             body = body[:60000]
             item = "\n--- FILE: " + p.as_posix() + " ---\n" + body + "\n"
-            if used + len(item) > 520000:
-                blocks.append("\n[CONTEXT SIZE LIMIT REACHED]\n")
+            if used + len(item) > 240000:
+                blocks.append("\n[CODE CONTEXT SIZE LIMIT REACHED]\n")
                 return "".join(blocks)
             blocks.append(item)
             used += len(item)
@@ -81,19 +81,53 @@ def code_context(source, current):
 
 
 def logs_context(folder):
+    """Send Gemini only failure-related log excerpts, never complete job logs."""
     blocks, used = [], 0
+    max_total = 48000
+    failure_line = re.compile(
+        r"(?i)(\\b(error|fatal|failed|failure|exception|traceback|"
+        r"caused by|what went wrong|execution failed|build failed|"
+        r"unresolved reference|manifest merger failed|duplicate class|"
+        r"process completed with exit code|timed out|timeout|"
+        r"permission denied|could not resolve|could not find)\\b|"
+        r"\\bFAILED\\b|\\be: file:|\\berror:)"
+    )
     for p in sorted(folder.glob("*.log")):
-        body = scrub(p.read_text(encoding="utf-8", errors="replace"))
-        body = body[-max(0, 180000 - used):]
-        if body:
-            blocks.append("\n===== LOG " + p.name + " =====\n" + body + "\n")
-            used += len(body)
-        if used >= 180000:
+        lines = scrub(p.read_text(encoding="utf-8", errors="replace")).splitlines()
+        matches = [i for i, line in enumerate(lines) if failure_line.search(line)]
+        if not matches:
+            continue
+        # Merge nearby matches and retain a small amount of surrounding context.
+        ranges = []
+        for index in matches:
+            start, end = max(0, index - 4), min(len(lines), index + 5)
+            if ranges and start <= ranges[-1][1]:
+                ranges[-1] = (ranges[-1][0], max(ranges[-1][1], end))
+            else:
+                ranges.append((start, end))
+        excerpt = []
+        for start, end in ranges:
+            excerpt.append(f"... lines {start + 1}-{end} ...")
+            excerpt.extend(f"{i + 1}: {lines[i]}" for i in range(start, end))
+        body = "\\n".join(excerpt)
+        remaining = max_total - used
+        if remaining <= 0:
             break
+        body = body[:remaining]
+        if body:
+            blocks.append("\\n===== FAILURE EXCERPTS ONLY: " + p.name + " =====\\n" + body + "\\n")
+            used += len(body)
+    if not blocks:
+        blocks.append(
+            "\\n[No recognized failure/error lines were found in downloaded job logs. "
+            "Do not substitute full logs; diagnose only from failed-job metadata and source context.]\\n"
+        )
     for name in ("SOURCE_RUN.txt", "failed-jobs.json", "LOG_COLLECTION_LIMITATIONS.txt"):
         p = folder / name
-        if p.is_file():
-            blocks.append("\n===== " + name + " =====\n" + scrub(p.read_text(encoding="utf-8", errors="replace"))[:20000])
+        if p.is_file() and used < max_total:
+            body = scrub(p.read_text(encoding="utf-8", errors="replace"))[:min(6000, max_total - used)]
+            blocks.append("\\n===== " + name + " =====\\n" + body)
+            used += len(body)
     return "".join(blocks)
 
 
