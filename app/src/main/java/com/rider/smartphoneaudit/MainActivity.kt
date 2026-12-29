@@ -46,24 +46,25 @@ class MainActivity : AppCompatActivity() {
             val settings by settingsFlow.collectAsState(initial = null)
             val screens = remember { createModuleScreenRegistry(app.database, settingsRepository, applicationContext) }
 
-            settings?.let { loadedSettings ->
-                LaunchedEffect(loadedSettings.language) {
-                    val languageTag = when (loadedSettings.language) {
-                        "ENGLISH" -> "en"
-                        "HINDI" -> "hi"
-                        "MARATHI" -> "mr"
-                        else -> ""
-                    }
-                    val requested = if (languageTag.isBlank()) LocaleListCompat.getEmptyLocaleList()
-                        else LocaleListCompat.forLanguageTags(languageTag)
-                    if (AppCompatDelegate.getApplicationLocales().toLanguageTags() != requested.toLanguageTags()) {
-                        AppCompatDelegate.setApplicationLocales(requested)
-                    }
+            LaunchedEffect(settings?.language) {
+                val savedLanguage = settings?.language ?: return@LaunchedEffect
+                val languageTag = when (savedLanguage) {
+                    "ENGLISH" -> "en"
+                    "HINDI" -> "hi"
+                    "MARATHI" -> "mr"
+                    else -> ""
                 }
+                val requested = if (languageTag.isBlank()) LocaleListCompat.getEmptyLocaleList()
+                    else LocaleListCompat.forLanguageTags(languageTag)
+                if (AppCompatDelegate.getApplicationLocales().toLanguageTags() != requested.toLanguageTags()) {
+                    AppCompatDelegate.setApplicationLocales(requested)
+                }
+            }
 
-                SmartphoneAuditTheme(themeMode = loadedSettings.theme) {
-                    AppNavGraph(screens = screens, settingsRepository = settingsRepository, database = app.database)
-                }
+            // Keep the navigation/content tree composed while DataStore restores preferences.
+            // Applying the saved locale is still deferred until the first persisted settings emission.
+            SmartphoneAuditTheme(themeMode = settings?.theme ?: AppSettings().theme) {
+                AppNavGraph(screens = screens, settingsRepository = settingsRepository, database = app.database)
             }
         }
     }
