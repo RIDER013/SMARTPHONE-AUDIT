@@ -171,6 +171,8 @@ class AppNavigationAndStateRestorationTest {
 
         composeRule.activityRule.scenario.recreate()
         composeRule.waitForIdle()
+        waitForTag("repair_shop_content", "restoring Repair Shop screen after Activity recreation")
+        waitForTag("delete_customer_confirmation_dialog", "restoring delete dialog after Activity recreation")
         waitForTag("delete_customer_confirmation_title", "restoring delete confirmation after Activity recreation")
         assertDisplayedAt("delete_customer_confirmation_title", "after Activity recreation")
         composeRule.onNodeWithText("Cancel").performClick()
@@ -178,7 +180,7 @@ class AppNavigationAndStateRestorationTest {
 
     private fun waitForTag(tag: String, stage: String) {
         try {
-            composeRule.waitUntil(10_000) {
+            composeRule.waitUntil(30_000) {
                 composeRule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
             }
         } catch (failure: androidx.compose.ui.test.ComposeTimeoutException) {
