@@ -218,6 +218,11 @@ jobs:
             echo "Check user-to-server token type/permissions, Copilot paid-plan entitlement, and whether Copilot coding agent is enabled for this repository."
             exit 1
           fi
+          if ! jq -e '[.assignees[]?.login] | any(. == "copilot-swe-agent[bot]")' "$RESPONSE_FILE" >/dev/null; then
+            echo "::error::GitHub created an issue but did not return copilot-swe-agent[bot] as an assignee; refusing to report a successful handoff."
+            jq -c '{number,message,assignees}' "$RESPONSE_FILE"
+            exit 1
+          fi
           ISSUE_NUMBER="$(jq -r '.number' "$RESPONSE_FILE")"
           echo "issue_number=$ISSUE_NUMBER" >> "$GITHUB_OUTPUT"
           echo "handoff=assigned" >> "$GITHUB_OUTPUT"
