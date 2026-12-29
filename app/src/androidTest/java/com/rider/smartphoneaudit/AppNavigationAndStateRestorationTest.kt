@@ -142,9 +142,11 @@ class AppNavigationAndStateRestorationTest {
         composeRule.onNodeWithTag("create_customer_button").performClick()
         waitForTag("customer_record", "customer insert")
 
-        composeRule.activity.window.decorView.clearFocus()
-        val inputMethodManager = composeRule.activity.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-        inputMethodManager.hideSoftInputFromWindow(composeRule.activity.window.decorView.windowToken, 0)
+        composeRule.activityRule.scenario.onActivity { activity ->
+            activity.window.decorView.clearFocus()
+            val inputMethodManager = activity.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            inputMethodManager.hideSoftInputFromWindow(activity.window.decorView.windowToken, 0)
+        }
         composeRule.waitForIdle()
         try {
             composeRule.onNodeWithTag("delete_customer_action").performScrollTo().assertIsDisplayed().performClick()
