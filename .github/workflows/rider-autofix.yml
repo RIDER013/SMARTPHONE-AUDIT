@@ -140,6 +140,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Validate Gemini AutoFix helper syntax
+        run: python -m py_compile .github/scripts/rider-autofix-gemini.py
+
       - name: Ask Gemini Free Tier to diagnose and prepare a guarded patch
         id: gemini
         env:
