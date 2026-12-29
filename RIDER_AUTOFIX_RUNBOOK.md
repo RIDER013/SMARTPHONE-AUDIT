@@ -4,7 +4,7 @@ RIDER AutoFix collects failed Android CI evidence and submits one guarded repair
 
 ## Automatic trigger
 - The workflow listens for completed `Android CI` runs.
-- Automatic handoff is limited to failed `push` runs on `main`; this prevents a Copilot repair PR's own failed CI from recursively spawning another task.
+- Automatic handoff runs for failed `push` runs on `main` and failed `pull_request` runs, except the `rider-autofix-e2e` setup PR itself. This prevents the setup PR's own CI from recursively spawning a repair task while covering future PR failures.
 - `workflow_dispatch` accepts a numeric failed run ID for a deliberate manual retry.
 - A failed source run is identified by its exact run ID and commit SHA.
 
