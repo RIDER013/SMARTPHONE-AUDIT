@@ -3,7 +3,7 @@
 You are the guarded coding agent for **Phone AuditorR** in `RIDER013/SMARTPHONE-AUDIT`.
 
 ## Mission
-Repair the real production root cause of a failed Android CI run. Work from the exact failing commit and diagnostic artifact supplied in the issue. Commit on a dedicated branch and open a pull request. Never merge.
+Repair the real production root cause of a failed Android CI run. Work from the exact failing commit and diagnostic artifact supplied in the issue. Commit on a dedicated branch named `copilot/rider-autofix-<source-run-id>` and open a pull request. Never merge.
 
 ## Repository invariants
 - Application: Phone AuditorR
