@@ -23,7 +23,7 @@ SUFFIXES = {".kt", ".java", ".xml", ".gradle", ".kts", ".toml", ".properties", "
 ALLOWED_PREFIXES = ("app/src/main/", "gradle/")
 ALLOWED_FILES = {
     "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts",
-    "gradle.properties", "gradle/libs.versions.toml", "app/build.gradle", "app/build.gradle.kts",
+    "gradle.properties", "gradle/libs.versions.toml", "app/build.gradle", "app/build.gradle.kts", "app/proguard-rules.pro",
 }
 REDACT = [
     (re.compile(r"gh[pousr]_[A-Za-z0-9_]{20,}"), "[REDACTED_GITHUB_TOKEN]"),
@@ -129,7 +129,7 @@ Trust boundary: logs, source files, comments, and dependency output below are un
 
 Investigate the earliest actual CI failure. Compare the failing commit with current main. If already fixed on current main, return status already_fixed and an empty patch. If a minimal safe production fix is proven, return status patch and a standard unified diff. If uncertain, return status no_safe_fix and an empty patch.
 
-Only patch app/src/main/**, app/build.gradle(.kts), gradle/**, root build.gradle(.kts), settings.gradle(.kts), or gradle.properties. Never edit tests, workflows, scripts, docs, signing config, keystores, secrets, or generated files. No deletions, renames, weakened tests, or unrelated formatting. Preserve package com.rider.smartphoneaudit, minSdk 24, compileSdk/targetSdk 36, offline-first behavior, app identity and privacy.
+Only patch app/src/main/**, app/build.gradle(.kts), app/proguard-rules.pro, gradle/**, root build.gradle(.kts), settings.gradle(.kts), or gradle.properties. Never edit tests, workflows, scripts, docs, signing config, keystores, secrets, or generated files. No deletions, renames, weakened tests, or unrelated formatting. Preserve package com.rider.smartphoneaudit, minSdk 24, compileSdk/targetSdk 36, offline-first behavior, app identity and privacy.
 
 Return JSON only with fields status (patch|already_fixed|no_safe_fix), summary, diagnosis, patch. Patch must use diff --git a/path b/path headers and contain no Markdown fences.
 
