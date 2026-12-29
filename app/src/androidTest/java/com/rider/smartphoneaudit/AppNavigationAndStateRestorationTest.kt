@@ -1,5 +1,8 @@
 package com.rider.smartphoneaudit
 
+import android.content.Context
+import android.view.inputmethod.InputMethodManager
+
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasSetTextAction
@@ -139,7 +142,19 @@ class AppNavigationAndStateRestorationTest {
         composeRule.onNodeWithTag("create_customer_button").performClick()
         waitForTag("customer_record", "customer insert")
 
-        composeRule.onNodeWithTag("delete_customer_action").performScrollTo().assertIsDisplayed().performClick()
+        composeRule.activity.window.decorView.clearFocus()
+        val inputMethodManager = composeRule.activity.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        inputMethodManager.hideSoftInputFromWindow(composeRule.activity.window.decorView.windowToken, 0)
+        composeRule.waitForIdle()
+        try {
+            composeRule.onNodeWithTag("delete_customer_action").performScrollTo().assertIsDisplayed().performClick()
+        } catch (failure: AssertionError) {
+            throw AssertionError(
+                "Repair Shop state diagnostic failed at 'opening delete action'; delete action is not displayed after dismissing the keyboard. " +
+                    "Current semantics tree:\\n" + composeRule.onRoot(useUnmergedTree = true).printToString(),
+                failure
+            )
+        }
         waitForTag("delete_customer_confirmation_dialog", "opening delete confirmation dialog")
         composeRule.onNodeWithTag("delete_customer_confirmation_dialog", useUnmergedTree = true).assertExists()
         assertDisplayedAt("delete_customer_confirmation_title", "before Activity recreation")
