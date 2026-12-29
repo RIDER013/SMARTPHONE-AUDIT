@@ -85,12 +85,12 @@ def logs_context(folder):
     blocks, used = [], 0
     max_total = 48000
     failure_line = re.compile(
-        r"(?i)(\\b(error|fatal|failed|failure|exception|traceback|"
+        r"(?i)(\b(error|fatal|failed|failure|exception|traceback|"
         r"caused by|what went wrong|execution failed|build failed|"
         r"unresolved reference|manifest merger failed|duplicate class|"
         r"process completed with exit code|timed out|timeout|"
-        r"permission denied|could not resolve|could not find)\\b|"
-        r"\\bFAILED\\b|\\be: file:|\\berror:)"
+        r"permission denied|could not resolve|could not find)\b|"
+        r"\bFAILED\b|\be: file:|\berror:)"
     )
     for p in sorted(folder.glob("*.log")):
         lines = scrub(p.read_text(encoding="utf-8", errors="replace")).splitlines()
@@ -109,24 +109,24 @@ def logs_context(folder):
         for start, end in ranges:
             excerpt.append(f"... lines {start + 1}-{end} ...")
             excerpt.extend(f"{i + 1}: {lines[i]}" for i in range(start, end))
-        body = "\\n".join(excerpt)
+        body = "\n".join(excerpt)
         remaining = max_total - used
         if remaining <= 0:
             break
         body = body[:remaining]
         if body:
-            blocks.append("\\n===== FAILURE EXCERPTS ONLY: " + p.name + " =====\\n" + body + "\\n")
+            blocks.append("\n===== FAILURE EXCERPTS ONLY: " + p.name + " =====\n" + body + "\n")
             used += len(body)
     if not blocks:
         blocks.append(
-            "\\n[No recognized failure/error lines were found in downloaded job logs. "
-            "Do not substitute full logs; diagnose only from failed-job metadata and source context.]\\n"
+            "\n[No recognized failure/error lines were found in downloaded job logs. "
+            "Do not substitute full logs; diagnose only from failed-job metadata and source context.]\n"
         )
     for name in ("SOURCE_RUN.txt", "failed-jobs.json", "LOG_COLLECTION_LIMITATIONS.txt"):
         p = folder / name
         if p.is_file() and used < max_total:
             body = scrub(p.read_text(encoding="utf-8", errors="replace"))[:min(6000, max_total - used)]
-            blocks.append("\\n===== " + name + " =====\\n" + body)
+            blocks.append("\n===== " + name + " =====\n" + body)
             used += len(body)
     return "".join(blocks)
 
