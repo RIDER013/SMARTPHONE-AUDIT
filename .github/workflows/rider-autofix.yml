@@ -235,12 +235,15 @@ jobs:
 
           if [[ "$ISSUE_HAS_COPILOT" != "true" ]]; then
             export GH_TOKEN="$COPILOT_USER_TOKEN"
-            ASSIGNMENT_RESPONSE="$(gh_api_retry --method POST "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/assignees" \
+            if ! ASSIGNMENT_RESPONSE="$(gh_api_retry --method POST "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/assignees" \
               -f assignees[]='copilot-swe-agent[bot]' \
               -f agent_assignment[target_repo]="$GITHUB_REPOSITORY" \
               -f agent_assignment[base_branch]="main" \
               -f agent_assignment[custom_agent]="rider-autofix" \
-              -f agent_assignment[custom_instructions]="Follow .github/agents/rider-autofix.agent.md. Inspect exact failed run $SOURCE_RUN_ID at commit $SOURCE_HEAD_SHA and diagnostic artifact rider-autofix-context-$SOURCE_RUN_ID. Compare with current main; if already fixed, verify and report without an empty PR. Otherwise preserve all tests, fix, and open a PR; never merge.")"
+              -f agent_assignment[custom_instructions]="Follow .github/agents/rider-autofix.agent.md. Inspect exact failed run $SOURCE_RUN_ID at commit $SOURCE_HEAD_SHA and diagnostic artifact rider-autofix-context-$SOURCE_RUN_ID. Compare with current main; if already fixed, verify and report without an empty PR. Otherwise preserve all tests, fix, and open a PR; never merge.")"; then
+              echo "::error::GitHub rejected COPILOT_USER_TOKEN for Copilot assignment. For a fine-grained PAT, grant this repository Metadata: read and Actions, Contents, Issues, Pull requests: read/write. For a classic PAT, grant the repo scope. Also ensure Copilot coding agent is enabled for this repository."
+              exit 1
+            fi
             if ! jq -e '[.assignees[]?.login] | any(. == "copilot-swe-agent[bot]")' <<< "$ASSIGNMENT_RESPONSE" >/dev/null; then
               echo "::error::Issue #$ISSUE_NUMBER exists, but GitHub did not confirm Copilot as an assignee."
               jq -c '{message,errors,assignees}' <<< "$ASSIGNMENT_RESPONSE" 2>/dev/null || true
