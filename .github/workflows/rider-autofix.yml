@@ -125,7 +125,9 @@ jobs:
             -e 's/(gh[pousr]_[A-Za-z0-9_]{20,})/[REDACTED_GITHUB_TOKEN]/g' \
             -e 's/(AIza[0-9A-Za-z_-]{30,})/[REDACTED_GOOGLE_API_KEY]/g' \
             -e 's/(password|passwd|storePassword|keyPassword)([=: ]+)[^[:space:]]+/\1\2[REDACTED]/Ig' \
+            -e 's/(api[_-]?key|access[_-]?token|client[_-]?secret)([=: ]+)[^[:space:]]+/\1\2[REDACTED]/Ig' \
             -e 's/(xox[baprs]-[A-Za-z0-9-]{10,})/[REDACTED_SLACK_TOKEN]/g'
+          find autofix-context -type f -name '*.log' -print0 | xargs -0 -r perl -0777 -pi -e 's/-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----/[REDACTED_PRIVATE_KEY]/sg'
 
       - name: Upload diagnostic bundle
         uses: actions/upload-artifact@v7
