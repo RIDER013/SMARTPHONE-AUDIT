@@ -4,7 +4,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -59,6 +58,7 @@ class AppNavigationAndStateRestorationTest {
         composeRule.waitForIdle()
         composeRule.onNode(hasSetTextAction()).assertExists()
     }
+
     @Test
     fun dashboardFullAuditAndCameraShortcutRoutesCanBeExited() {
         val activity = composeRule.activity
@@ -74,7 +74,6 @@ class AppNavigationAndStateRestorationTest {
         composeRule.waitForIdle()
         composeRule.onNode(hasSetTextAction()).assertExists()
     }
-
 
     @Test
     fun dashboardModuleButtonsOpenTheirRoutesAndBackReturnsHome() {
@@ -134,8 +133,7 @@ class AppNavigationAndStateRestorationTest {
 
     @Test
     fun repairShopDeleteConfirmationSurvivesActivityRecreation() {
-        val activity = composeRule.activity
-        composeRule.onNodeWithText(activity.getString(R.string.nav_shop)).performClick()
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.nav_shop)).performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("customer_name_input").performTextInput("RIDER Delete Restore")
         composeRule.onNodeWithTag("create_customer_button").performClick()
@@ -144,13 +142,12 @@ class AppNavigationAndStateRestorationTest {
         composeRule.onNodeWithTag("delete_customer_action").assertIsDisplayed().performScrollTo().performClick()
         waitForTag("delete_customer_confirmation_dialog", "opening delete confirmation dialog")
         composeRule.onNodeWithTag("delete_customer_confirmation_dialog", useUnmergedTree = true).assertExists()
-        waitForTag("delete_customer_confirmation_title", "rendering delete confirmation title")
-        composeRule.onNodeWithTag("delete_customer_confirmation_title", useUnmergedTree = true).assertIsDisplayed()
+        assertDisplayedAt("delete_customer_confirmation_title", "before Activity recreation")
 
         composeRule.activityRule.scenario.recreate()
         composeRule.waitForIdle()
         waitForTag("delete_customer_confirmation_title", "restoring delete confirmation after Activity recreation")
-        composeRule.onNodeWithTag("delete_customer_confirmation_title", useUnmergedTree = true).assertIsDisplayed()
+        assertDisplayedAt("delete_customer_confirmation_title", "after Activity recreation")
         composeRule.onNodeWithText("Cancel").performClick()
     }
 
@@ -162,6 +159,18 @@ class AppNavigationAndStateRestorationTest {
         } catch (failure: androidx.compose.ui.test.ComposeTimeoutException) {
             throw AssertionError(
                 "Repair Shop state diagnostic failed at '$stage'; missing semantics tag '$tag'. " +
+                    "Current semantics tree:\\n" + composeRule.onRoot(useUnmergedTree = true).printToString(),
+                failure
+            )
+        }
+    }
+
+    private fun assertDisplayedAt(tag: String, stage: String) {
+        try {
+            composeRule.onNodeWithTag(tag, useUnmergedTree = true).assertIsDisplayed()
+        } catch (failure: AssertionError) {
+            throw AssertionError(
+                "Repair Shop state diagnostic failed at '$stage'; tag '$tag' exists but is not displayed. " +
                     "Current semantics tree:\\n" + composeRule.onRoot(useUnmergedTree = true).printToString(),
                 failure
             )
@@ -184,5 +193,4 @@ class AppNavigationAndStateRestorationTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText(activity.getString(R.string.run_full_audit)).assertIsDisplayed()
     }
-
 }
