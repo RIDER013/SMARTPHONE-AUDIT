@@ -132,8 +132,8 @@ jobs:
 
           Read .github/agents/rider-autofix.agent.md from the exact source commit.
           Inspect failed-jobs.json and every collected job log. Reproduce the failure where possible.
-          Fix production root causes without weakening, skipping, deleting, or renaming tests.
-          Work on a dedicated branch and open a pull request. Never merge it.
+          Fix production root causes only if they remain on current main; if already fixed, verify and report without an empty PR. Never weaken, skip, delete, or rename tests.
+          Otherwise work on a dedicated Copilot-prefixed branch and open a pull request. Never merge it.
           Verify the new PR CI run and report only evidence-backed results.
           EOF
 
@@ -176,7 +176,7 @@ jobs:
                 -f agent_assignment[target_repo]="$GITHUB_REPOSITORY" \
                 -f agent_assignment[base_branch]="main" \
                 -f agent_assignment[custom_agent]="rider-autofix" \
-                -f agent_assignment[custom_instructions]="Follow .github/agents/rider-autofix.agent.md. Repair the exact source run $SOURCE_RUN_ID at commit $SOURCE_HEAD_SHA. Preserve all tests; open a PR; never merge.")"
+                -f agent_assignment[custom_instructions]="Follow .github/agents/rider-autofix.agent.md. Inspect the exact source run $SOURCE_RUN_ID at commit $SOURCE_HEAD_SHA, compare with current main, and repair only if still needed. Preserve all tests; open a PR only for a new fix; never merge.")"
               if ! jq -e '[.assignees[]?.login] | any(. == "copilot-swe-agent[bot]")' <<< "$ASSIGNMENT_RESPONSE" >/dev/null; then
                 echo "::error::Existing issue #$EXISTING did not return Copilot as an assignee after assignment."
                 exit 1
@@ -208,7 +208,7 @@ jobs:
           Do not change tests to hide product defects. Do not print or modify secrets. If a real blocker exists, report the exact blocker and stop safely.
           EOF
           )"
-          PAYLOAD="$(jq -n --arg title "RIDER AutoFix: repair Android CI run #$SOURCE_RUN_ID" --arg body "$BODY" --arg repo "$GITHUB_REPOSITORY" --arg marker "$MARKER" --arg instructions "Follow .github/agents/rider-autofix.agent.md. Repair exact failed run $SOURCE_RUN_ID at commit $SOURCE_HEAD_SHA. Inspect diagnostic artifact rider-autofix-context-$SOURCE_RUN_ID. Preserve all tests; open a PR; never merge." '{title:$title,body:$body,assignees:["copilot-swe-agent[bot]"],agent_assignment:{target_repo:$repo,base_branch:"main",custom_agent:"rider-autofix",custom_instructions:$instructions}}')"
+          PAYLOAD="$(jq -n --arg title "RIDER AutoFix: repair Android CI run #$SOURCE_RUN_ID" --arg body "$BODY" --arg repo "$GITHUB_REPOSITORY" --arg marker "$MARKER" --arg instructions "Follow .github/agents/rider-autofix.agent.md. Inspect exact failed run $SOURCE_RUN_ID at commit $SOURCE_HEAD_SHA and diagnostic artifact rider-autofix-context-$SOURCE_RUN_ID. Compare with current main; if already fixed, verify and report without an empty PR. Otherwise preserve all tests, fix, and open a PR; never merge." '{title:$title,body:$body,assignees:["copilot-swe-agent[bot]"],agent_assignment:{target_repo:$repo,base_branch:"main",custom_agent:"rider-autofix",custom_instructions:$instructions}}')"
           RESPONSE_FILE="$(mktemp)"
           HTTP_CODE="$(curl --silent --show-error --output "$RESPONSE_FILE" --write-out '%{http_code}' \
             -X POST -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" \
