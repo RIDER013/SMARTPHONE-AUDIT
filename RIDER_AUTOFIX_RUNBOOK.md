@@ -24,7 +24,7 @@ No Copilot license, Copilot token, paid coding-agent subscription, or Gemini CLI
 4. Upload `rider-autofix-context-<run-id>` for 14 days.
 5. Send the source/current code context and logs to `gemini-3.8-flash` using the Gemini API Free Tier.
 6. Require structured JSON with a diagnosis and unified diff. If current `main` already contains the fix, or the model cannot prove a safe repair, no PR is created.
-7. Validate every patch path. Only `app/src/main/**`, `gradle/**`, and the approved root Gradle configuration files may change. Tests, workflows, secrets, signing files, and generated outputs are not patchable.
+7. Validate every patch path. Only `app/src/main/**`, `app/build.gradle.kts`, `app/proguard-rules.pro`, `gradle/**`, and the approved root Gradle configuration files may change. Tests, workflows, secrets, signing files, and generated outputs are not patchable.
 8. Apply the patch only after `git apply --check`; run `git diff --check`.
 9. Run targeted Gradle unit tests, lint, and debug assembly. The full Android CI is separately dispatched on the repair branch.
 10. Create `rider-autofix/<run-id>`, commit the repair, and open one PR. Existing open PRs for the same run are reused. The workflow never merges.
