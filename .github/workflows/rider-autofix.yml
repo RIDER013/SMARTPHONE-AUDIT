@@ -204,7 +204,7 @@ jobs:
               exit 1
             fi
           else
-            BODY="$(cat <<'EOF'
+            BODY="$(cat <<EOF
           $MARKER
 
           ## Automated Android CI failure
@@ -224,7 +224,6 @@ jobs:
           Do not change tests to hide product defects. Do not print or modify secrets. If a real blocker exists, report the exact blocker and stop safely.
           EOF
           )"
-            BODY="$(printf '%s' "$BODY" | sed               -e "s|\$MARKER|$MARKER|g"               -e "s|\$GITHUB_REPOSITORY|$GITHUB_REPOSITORY|g"               -e "s|\$SOURCE_RUN_ID|$SOURCE_RUN_ID|g"               -e "s|\$SOURCE_HEAD_SHA|$SOURCE_HEAD_SHA|g"               -e "s|\$SOURCE_BRANCH|$SOURCE_BRANCH|g"               -e "s|\$SOURCE_CONCLUSION|$SOURCE_CONCLUSION|g"               -e "s|\$GITHUB_SERVER_URL|$GITHUB_SERVER_URL|g"               -e "s|\$GITHUB_RUN_ID|$GITHUB_RUN_ID|g")"
             CREATE_RESPONSE="$(gh_api_retry --method POST "repos/$GITHUB_REPOSITORY/issues" \
               -f title="RIDER AutoFix: repair Android CI run #$SOURCE_RUN_ID" \
               -f body="$BODY")"
