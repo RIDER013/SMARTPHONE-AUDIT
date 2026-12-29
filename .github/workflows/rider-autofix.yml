@@ -82,7 +82,20 @@ jobs:
           SOURCE_RUN_ID: ${{ steps.source.outputs.run_id }}
         run: |
           set -euo pipefail
-          gh api --retry 3 "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN_ID/jobs?per_page=100" > autofix-context/jobs.json
+          gh_api_retry() {
+            local attempt=1
+            local max_attempts=3
+            until gh api "$@"; do
+              if (( attempt >= max_attempts )); then
+                echo "::error::gh api request failed after ${max_attempts} attempts."
+                return 1
+              fi
+              echo "gh api request failed (attempt ${attempt}/${max_attempts}); retrying in 2 seconds..." >&2
+              sleep 2
+              ((attempt += 1))
+            done
+          }
+          gh_api_retry "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN_ID/jobs?per_page=100" > autofix-context/jobs.json
           jq '[.jobs[]? | select(.conclusion == "failure" or .conclusion == "cancelled") |
             {name, id, conclusion, html_url,
              steps: [.steps[]? | select(.conclusion == "failure" or .conclusion == "cancelled") | {name, conclusion, number}]}]' \
@@ -157,6 +170,19 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          gh_api_retry() {
+            local attempt=1
+            local max_attempts=3
+            until gh api "$@"; do
+              if (( attempt >= max_attempts )); then
+                echo "::error::gh api request failed after ${max_attempts} attempts."
+                return 1
+              fi
+              echo "gh api request failed (attempt ${attempt}/${max_attempts}); retrying in 2 seconds..." >&2
+              sleep 2
+              ((attempt += 1))
+            done
+          }
           if [[ -z "${COPILOT_USER_TOKEN:-}" ]]; then
             echo "::error::COPILOT_USER_TOKEN secret is missing. Copilot issue assignment requires a user-to-server token; GITHUB_TOKEN and GitHub App installation tokens are not supported for this assignment."
             echo "handoff=blocked_missing_user_token" >> "$GITHUB_OUTPUT"
@@ -164,14 +190,14 @@ jobs:
           fi
           export GH_TOKEN="$COPILOT_USER_TOKEN"
           MARKER="<!-- rider-autofix-source-run:$SOURCE_RUN_ID -->"
-          ISSUES_JSON="$(gh api --retry 3 --paginate "repos/$GITHUB_REPOSITORY/issues?state=all&per_page=100" --jq '[.[] | select(.pull_request == null)]' | jq -s 'add // []')"
+          ISSUES_JSON="$(gh_api_retry --paginate "repos/$GITHUB_REPOSITORY/issues?state=all&per_page=100" --jq '[.[] | select(.pull_request == null)]' | jq -s 'add // []')"
           EXISTING="$(jq -r --arg marker "$MARKER" '[.[] | select((.body // "") | contains($marker))] | first | .number // empty' <<< "$ISSUES_JSON")"
           if [[ -n "$EXISTING" ]]; then
             ISSUE_STATE="$(jq -r --argjson n "$EXISTING" '.[] | select(.number == $n) | .state' <<< "$ISSUES_JSON")"
             echo "Existing AutoFix issue #$EXISTING found for source run $SOURCE_RUN_ID (state=$ISSUE_STATE); not creating a duplicate."
             ISSUE_HAS_COPILOT="$(jq -r --argjson n "$EXISTING" '.[] | select(.number == $n) | any(.assignees[]?; .login == "copilot-swe-agent[bot]")' <<< "$ISSUES_JSON")"
             if [[ "$ISSUE_STATE" == "open" && "$ISSUE_HAS_COPILOT" != "true" ]]; then
-              ASSIGNMENT_RESPONSE="$(gh api --retry 3 --method POST "repos/$GITHUB_REPOSITORY/issues/$EXISTING/assignees" \
+              ASSIGNMENT_RESPONSE="$(gh_api_retry --method POST "repos/$GITHUB_REPOSITORY/issues/$EXISTING/assignees" \
                 -f assignees[]='copilot-swe-agent[bot]' \
                 -f agent_assignment[target_repo]="$GITHUB_REPOSITORY" \
                 -f agent_assignment[base_branch]="main" \
