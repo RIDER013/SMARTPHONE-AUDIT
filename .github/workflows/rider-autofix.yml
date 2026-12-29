@@ -1,4 +1,4 @@
-name: RIDER AutoFix Diagnostics
+name: RIDER AutoFix
 
 on:
   workflow_run:
@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       run_id:
-        description: "Android CI workflow run ID to collect diagnostics for"
+        description: "Failed Android CI run ID to hand off to Copilot"
         required: true
         type: string
 
@@ -16,26 +16,30 @@ permissions:
   contents: read
 
 concurrency:
-  group: rider-autofix-diagnostics-${{ github.event.workflow_run.id || inputs.run_id }}
+  group: rider-autofix-${{ github.event.workflow_run.id || inputs.run_id }}
   cancel-in-progress: false
 
 jobs:
-  collect-failure-context:
-    name: Collect failed CI context
+  collect-and-handoff:
+    name: Collect evidence and request Copilot repair
     if: >-
-      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure') ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'failure' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main') ||
       github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
-      - name: Resolve source run
+      - name: Resolve and validate source run
         id: source
         env:
           EVENT_NAME: ${{ github.event_name }}
           EVENT_RUN_ID: ${{ github.event.workflow_run.id }}
-          INPUT_RUN_ID: ${{ inputs.run_id }}
-          EVENT_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
           EVENT_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          EVENT_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          EVENT_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          INPUT_RUN_ID: ${{ inputs.run_id }}
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
@@ -44,36 +48,44 @@ jobs:
             RUN_ID="$EVENT_RUN_ID"
             HEAD_SHA="$EVENT_HEAD_SHA"
             CONCLUSION="$EVENT_CONCLUSION"
+            BRANCH="$EVENT_BRANCH"
           else
+            [[ "$INPUT_RUN_ID" =~ ^[0-9]+$ ]] || { echo "::error::run_id must be numeric"; exit 1; }
             RUN_ID="$INPUT_RUN_ID"
-            [[ "$RUN_ID" =~ ^[0-9]+$ ]] || { echo "::error::run_id must be numeric"; exit 1; }
             RUN_JSON="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID")"
             HEAD_SHA="$(jq -r '.head_sha // empty' <<< "$RUN_JSON")"
             CONCLUSION="$(jq -r '.conclusion // "unknown"' <<< "$RUN_JSON")"
+            BRANCH="$(jq -r '.head_branch // empty' <<< "$RUN_JSON")"
           fi
-          [[ -n "$RUN_ID" && -n "$HEAD_SHA" ]] || { echo "::error::Unable to resolve source workflow run"; exit 1; }
+          [[ -n "$RUN_ID" && -n "$HEAD_SHA" ]] || { echo "::error::Unable to resolve source run metadata"; exit 1; }
+          if [[ "$CONCLUSION" != "failure" ]]; then
+            echo "::error::Source run $RUN_ID conclusion is '$CONCLUSION', not failure."
+            exit 1
+          fi
           mkdir -p autofix-context
+          printf 'Repository: %s\nSource run ID: %s\nSource conclusion: %s\nSource branch: %s\nSource commit: %s\nDiagnostics run: %s\n' \
+            "$GITHUB_REPOSITORY" "$RUN_ID" "$CONCLUSION" "$BRANCH" "$HEAD_SHA" "$GITHUB_RUN_ID" > autofix-context/SOURCE_RUN.txt
           {
-            echo "Repository: $GITHUB_REPOSITORY"
-            echo "Source run ID: $RUN_ID"
-            echo "Source conclusion: $CONCLUSION"
-            echo "Source commit: $HEAD_SHA"
-            echo "Diagnostics run: $GITHUB_RUN_ID"
-          } > autofix-context/SOURCE_RUN.txt
-          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
-          echo "head_sha=$HEAD_SHA" >> "$GITHUB_OUTPUT"
-          echo "conclusion=$CONCLUSION" >> "$GITHUB_OUTPUT"
+            echo "run_id=$RUN_ID"
+            echo "head_sha=$HEAD_SHA"
+            echo "branch=$BRANCH"
+            echo "conclusion=$CONCLUSION"
+          } >> "$GITHUB_OUTPUT"
 
-      - name: Collect job metadata
+      - name: Collect failed job metadata
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_RUN_ID: ${{ steps.source.outputs.run_id }}
         run: |
           set -euo pipefail
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN_ID/jobs?per_page=100" > autofix-context/jobs.json
-          jq '[.jobs[]? | select(.conclusion == "failure" or .conclusion == "cancelled") | {name, id, conclusion, html_url, steps: [.steps[]? | select(.conclusion == "failure" or .conclusion == "cancelled") | {name, conclusion, number}]}]' autofix-context/jobs.json > autofix-context/failed-jobs.json
+          gh api --retry 3 "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN_ID/jobs?per_page=100" > autofix-context/jobs.json
+          jq '[.jobs[]? | select(.conclusion == "failure" or .conclusion == "cancelled") |
+            {name, id, conclusion, html_url,
+             steps: [.steps[]? | select(.conclusion == "failure" or .conclusion == "cancelled") | {name, conclusion, number}]}]' \
+            autofix-context/jobs.json > autofix-context/failed-jobs.json
           if [[ "$(jq 'length' autofix-context/failed-jobs.json)" -eq 0 ]]; then
-            echo "No failed or cancelled jobs were returned for this run." > autofix-context/NO_FAILED_JOBS.txt
+            echo "::error::No failed/cancelled jobs found for failed run $SOURCE_RUN_ID."
+            exit 1
           fi
 
       - name: Collect failed job logs
@@ -83,59 +95,139 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          jq -r '.jobs[]? | select(.conclusion == "failure" or .conclusion == "cancelled") | [.id, .name] | @tsv' autofix-context/jobs.json > /tmp/failed-jobs.tsv
+          jq -r '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | [.id, .name] | @tsv' \
+            autofix-context/jobs.json > /tmp/failed-jobs.tsv
           while IFS=$'\t' read -r JOB_ID JOB_NAME; do
             [[ -n "$JOB_ID" ]] || continue
-            SAFE_NAME="$(printf '%s' "$JOB_NAME" | tr -cs 'A-Za-z0-9._-' '_' | cut -c1-90)"
-            if ! gh run view "$SOURCE_RUN_ID" --repo "$GITHUB_REPOSITORY" --job "$JOB_ID" --log > "autofix-context/job-$JOB_ID-$SAFE_NAME.log" 2> "autofix-context/job-$JOB_ID-download-error.txt"; then
-              echo "GitHub API could not return logs for job $JOB_ID. Use the job URL in failed-jobs.json." >> autofix-context/LOG_COLLECTION_LIMITATIONS.txt
+            SAFE_NAME="$(printf '%s' "$JOB_NAME" | tr -cs 'A-Za-z0-9._-' '_' | cut -c1-80)"
+            if ! gh run view "$SOURCE_RUN_ID" --repo "$GITHUB_REPOSITORY" --job "$JOB_ID" --log \
+              > "autofix-context/job-$JOB_ID-$SAFE_NAME.log" 2> "autofix-context/job-$JOB_ID-download-error.txt"; then
+              echo "Could not download logs for job $JOB_ID; use failed-jobs.json html_url." >> autofix-context/LOG_COLLECTION_LIMITATIONS.txt
             fi
           done < /tmp/failed-jobs.tsv
-          # Redact common credential-like values before artifact upload.
+          # Redact common token/key/password patterns before artifact upload.
           find autofix-context -type f -name '*.log' -print0 | xargs -0 -r sed -i -E \
             -e 's/(gh[pousr]_[A-Za-z0-9_]{20,})/[REDACTED_GITHUB_TOKEN]/g' \
             -e 's/(AKIA[0-9A-Z]{16})/[REDACTED_AWS_KEY]/g' \
             -e 's/(password|passwd|storePassword|keyPassword)([=: ]+)[^[:space:]]+/\1\2[REDACTED]/Ig'
 
-      - name: Write agent handoff
+      - name: Write Copilot task brief
         env:
           SOURCE_RUN_ID: ${{ steps.source.outputs.run_id }}
           SOURCE_HEAD_SHA: ${{ steps.source.outputs.head_sha }}
-          SOURCE_CONCLUSION: ${{ steps.source.outputs.conclusion }}
+          SOURCE_BRANCH: ${{ steps.source.outputs.branch }}
         run: |
           cat > autofix-context/AGENT_HANDOFF.md <<EOF
-          # RIDER AutoFix handoff
+          # RIDER AutoFix task
 
           Repository: $GITHUB_REPOSITORY
           Failed Android CI run: $SOURCE_RUN_ID
-          Source commit: $SOURCE_HEAD_SHA
-          Source conclusion: $SOURCE_CONCLUSION
+          Exact source commit: $SOURCE_HEAD_SHA
+          Source branch: $SOURCE_BRANCH
+          Diagnostic artifact: rider-autofix-context-$SOURCE_RUN_ID
 
-          Read .github/agents/rider-autofix.agent.md in the repository and follow it exactly.
-          Start from this exact commit. Inspect failed-jobs.json and all collected job logs.
-          Find the production root cause; do not weaken or skip tests. Make a repair on a separate branch, open a pull request, and verify the new CI run before reporting success.
+          Read .github/agents/rider-autofix.agent.md from the exact source commit.
+          Inspect failed-jobs.json and every collected job log. Reproduce the failure where possible.
+          Fix production root causes without weakening, skipping, deleting, or renaming tests.
+          Work on a dedicated branch and open a pull request. Never merge it.
+          Verify the new PR CI run and report only evidence-backed results.
           EOF
 
       - name: Upload diagnostic bundle
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v4
         with:
           name: rider-autofix-context-${{ steps.source.outputs.run_id }}
           path: autofix-context/
           if-no-files-found: error
           retention-days: 14
 
-      - name: Summary
+      - name: Assign one idempotent repair issue to Copilot
+        id: copilot
+        env:
+          COPILOT_USER_TOKEN: ${{ secrets.COPILOT_USER_TOKEN }}
+          SOURCE_RUN_ID: ${{ steps.source.outputs.run_id }}
+          SOURCE_HEAD_SHA: ${{ steps.source.outputs.head_sha }}
+          SOURCE_BRANCH: ${{ steps.source.outputs.branch }}
+          SOURCE_CONCLUSION: ${{ steps.source.outputs.conclusion }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${COPILOT_USER_TOKEN:-}" ]]; then
+            echo "::error::COPILOT_USER_TOKEN secret is missing. Copilot issue assignment requires a user-to-server token; GITHUB_TOKEN and GitHub App installation tokens are not supported for this assignment."
+            echo "handoff=blocked_missing_user_token" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+          export GH_TOKEN="$COPILOT_USER_TOKEN"
+          MARKER="<!-- rider-autofix-source-run:$SOURCE_RUN_ID -->"
+          ISSUES_JSON="$(gh api --retry 3 --paginate "repos/$GITHUB_REPOSITORY/issues?state=all&per_page=100" --jq '[.[] | select(.pull_request == null)]' | jq -s 'add // []')"
+          EXISTING="$(jq -r --arg marker "$MARKER" '[.[] | select((.body // "") | contains($marker))] | first | .number // empty' <<< "$ISSUES_JSON")"
+          if [[ -n "$EXISTING" ]]; then
+            ISSUE_STATE="$(jq -r --argjson n "$EXISTING" '.[] | select(.number == $n) | .state' <<< "$ISSUES_JSON")"
+            echo "Existing AutoFix issue #$EXISTING found for source run $SOURCE_RUN_ID (state=$ISSUE_STATE); not creating a duplicate."
+            if [[ "$ISSUE_STATE" == "open" ]]; then
+              gh api --retry 3 --method POST "repos/$GITHUB_REPOSITORY/issues/$EXISTING/assignees" \
+                -f assignees[]='copilot-swe-agent[bot]' \
+                -f agent_assignment[target_repo]="$GITHUB_REPOSITORY" \
+                -f agent_assignment[base_branch]="main" \
+                -f agent_assignment[custom_agent]="rider-autofix" \
+                -f agent_assignment[custom_instructions]="Follow .github/agents/rider-autofix.agent.md. Repair the exact source run $SOURCE_RUN_ID at commit $SOURCE_HEAD_SHA. Preserve all tests; open a PR; never merge."
+            fi
+            echo "issue_number=$EXISTING" >> "$GITHUB_OUTPUT"
+            echo "handoff=deduplicated" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          BODY="$(cat <<EOF
+          $MARKER
+
+          ## Automated Android CI failure
+
+          - Repository: $GITHUB_REPOSITORY
+          - Failed run: $SOURCE_RUN_ID
+          - Exact source commit: $SOURCE_HEAD_SHA
+          - Source branch: $SOURCE_BRANCH
+          - Conclusion: $SOURCE_CONCLUSION
+          - Diagnostics run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
+          - Diagnostic artifact: rider-autofix-context-$SOURCE_RUN_ID (14-day retention)
+
+          ## Required work
+          Read `.github/agents/rider-autofix.agent.md` and follow it exactly. Download and inspect the diagnostic artifact. Diagnose the real production root cause, preserve all tests and assertions, make the smallest correct fix on a dedicated branch, and open a PR. Do not merge. Verify fresh PR CI and continue repairing evidence-backed failures.
+
+          ## Guardrails
+          Do not change tests to hide product defects. Do not print or modify secrets. If a real blocker exists, report the exact blocker and stop safely.
+          EOF
+          )"
+          PAYLOAD="$(jq -n --arg title "RIDER AutoFix: repair Android CI run #$SOURCE_RUN_ID" --arg body "$BODY" --arg repo "$GITHUB_REPOSITORY" --arg marker "$MARKER" --arg instructions "Follow .github/agents/rider-autofix.agent.md. Repair exact failed run $SOURCE_RUN_ID at commit $SOURCE_HEAD_SHA. Inspect diagnostic artifact rider-autofix-context-$SOURCE_RUN_ID. Preserve all tests; open a PR; never merge." '{title:$title,body:$body,assignees:["copilot-swe-agent[bot]"],agent_assignment:{target_repo:$repo,base_branch:"main",custom_agent:"rider-autofix",custom_instructions:$instructions}}')"
+          RESPONSE_FILE="$(mktemp)"
+          HTTP_CODE="$(curl --silent --show-error --output "$RESPONSE_FILE" --write-out '%{http_code}' \
+            -X POST -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" \
+            -H "Authorization: Bearer $COPILOT_USER_TOKEN" -H "Content-Type: application/json" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/issues" --data "$PAYLOAD" || true)"
+          if [[ "$HTTP_CODE" != "201" ]]; then
+            echo "::error::Copilot assignment failed (HTTP $HTTP_CODE). Response follows with credentials excluded:"
+            jq -c '{message,errors,documentation_url,status}' "$RESPONSE_FILE" 2>/dev/null || sed -n '1,80p' "$RESPONSE_FILE"
+            echo "Check user-to-server token type/permissions, Copilot paid-plan entitlement, and whether Copilot coding agent is enabled for this repository."
+            exit 1
+          fi
+          ISSUE_NUMBER="$(jq -r '.number' "$RESPONSE_FILE")"
+          echo "issue_number=$ISSUE_NUMBER" >> "$GITHUB_OUTPUT"
+          echo "handoff=assigned" >> "$GITHUB_OUTPUT"
+          echo "Copilot assigned to AutoFix issue #$ISSUE_NUMBER for run $SOURCE_RUN_ID."
+
+      - name: Write final handoff summary
+        if: always()
         env:
           SOURCE_RUN_ID: ${{ steps.source.outputs.run_id }}
           SOURCE_HEAD_SHA: ${{ steps.source.outputs.head_sha }}
-          SOURCE_CONCLUSION: ${{ steps.source.outputs.conclusion }}
+          ISSUE_NUMBER: ${{ steps.copilot.outputs.issue_number }}
+          HANDOFF: ${{ steps.copilot.outputs.handoff }}
         run: |
           {
-            echo "## RIDER AutoFix diagnostics ready"
-            echo "- Source Android CI run: $SOURCE_RUN_ID"
-            echo "- Source commit: $SOURCE_HEAD_SHA"
-            echo "- Source conclusion: $SOURCE_CONCLUSION"
-            echo "- Artifact: rider-autofix-context-$SOURCE_RUN_ID"
-            echo
-            echo "This workflow collects evidence only. An AI Browser/Coding Agent must perform diagnosis and code repair under the repository agent instructions."
+            echo "## RIDER AutoFix"
+            echo "- Source Android CI run: ${SOURCE_RUN_ID:-unresolved}"
+            echo "- Source commit: ${SOURCE_HEAD_SHA:-unresolved}"
+            echo "- Copilot issue: ${ISSUE_NUMBER:-not created}"
+            echo "- Handoff state: ${HANDOFF:-failed or blocked}"
+            echo "- Diagnostic artifact: rider-autofix-context-${SOURCE_RUN_ID:-unknown}"
+            echo "- No automatic merge is permitted."
           } >> "$GITHUB_STEP_SUMMARY"
