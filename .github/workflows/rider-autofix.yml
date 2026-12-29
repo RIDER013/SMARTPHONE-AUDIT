@@ -135,7 +135,7 @@ jobs:
           SOURCE_HEAD_SHA: ${{ steps.source.outputs.head_sha }}
           SOURCE_BRANCH: ${{ steps.source.outputs.branch }}
         run: |
-          cat > autofix-context/AGENT_HANDOFF.md <<'EOF'
+          cat > autofix-context/AGENT_HANDOFF.md <<EOF
           # RIDER AutoFix task
 
           Repository: $GITHUB_REPOSITORY
@@ -144,7 +144,7 @@ jobs:
           Source branch: $SOURCE_BRANCH
           Diagnostic artifact: rider-autofix-context-$SOURCE_RUN_ID
 
-          Read .github/agents/rider-autofix.agent.md from the exact source commit.
+          Read .github/agents/rider-autofix.agent.md from the exact source commit. (No shell command substitution in this file path.)
           Inspect failed-jobs.json and every collected job log. Reproduce the failure where possible.
           Fix production root causes only if they remain on current main; if already fixed, verify and report without an empty PR. Never weaken, skip, delete, or rename tests.
           Otherwise work on a dedicated Copilot-prefixed branch and open a pull request. Never merge it.
@@ -191,6 +191,7 @@ jobs:
           fi
 
           MARKER="<!-- rider-autofix-source-run:$SOURCE_RUN_ID -->"
+          ISSUE_HAS_COPILOT="false"
           ISSUES_JSON="$(gh_api_retry --paginate "repos/$GITHUB_REPOSITORY/issues?state=all&per_page=100" --jq '[.[] | select(.pull_request == null)]' | jq -s 'add // []')"
           EXISTING="$(jq -r --arg marker "$MARKER" '[.[] | select((.body // "") | contains($marker))] | first | .number // empty' <<< "$ISSUES_JSON")"
 
