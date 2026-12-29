@@ -1,36 +1,48 @@
-# RIDER AutoFix — Setup and Runbook
+# RIDER AutoFix — End-to-end setup and runbook
 
-RIDER AutoFix is a guarded repair workflow for Phone AuditorR. It combines a CI failure collector with the repair instructions in `.github/agents/rider-autofix.agent.md`.
+RIDER AutoFix collects failed Android CI evidence and submits one guarded repair task to GitHub Copilot coding agent. Copilot is instructed to repair production code, preserve tests, and open a PR without merging.
 
-## What this setup provides
-- Watches completed **Android CI** runs and collects failed-job logs.
-- Stores the diagnostic bundle as a GitHub Actions artifact named `rider-autofix-context-<run-id>`.
-- Gives a Browser/Coding Agent a strict, repeatable root-cause and repair procedure.
-- Requires a separate repair branch and pull request; it does not silently push fixes to `main`.
+## Automatic trigger
+- The workflow listens for completed `Android CI` runs.
+- Automatic handoff runs for failed `push` runs on `main` and failed `pull_request` runs, except the `rider-autofix-e2e` setup PR and Copilot repair branches (`copilot/` and `copilot-swe-agent/`). The custom agent is instructed to use the `copilot/rider-autofix-<source-run-id>` prefix, preventing its own failed PR CI from recursively spawning another repair task.
+- `workflow_dispatch` accepts a numeric failed run ID for a deliberate manual retry.
+- A failed source run is identified by its exact run ID and commit SHA.
 
-## What it does not do by itself
-A GitHub Actions workflow cannot reason about Kotlin source or generate a safe code patch without an AI coding-agent runtime. This repository setup does **not** contain an AI model, browser session, or model credential. The Browser/Coding Agent must be launched in an environment that can read the repository and the diagnostic artifact. Do not add an API key or model credential to source code.
+## One-time repository setup required
+1. Enable GitHub Actions for the repository.
+2. Enable Copilot coding agent for this repository and ensure the account has an eligible paid Copilot plan. The repository must expose Copilot as an assignable agent.
+3. Add an Actions repository secret named `COPILOT_USER_TOKEN`. It must be a **user-to-server token** (fine-grained PAT or supported OAuth/GitHub App user-to-server token). GitHub's Copilot assignment API does not accept a GitHub Actions `GITHUB_TOKEN` or a GitHub App installation/server-to-server token.
+4. For a fine-grained PAT, grant repository access only to `RIDER013/SMARTPHONE-AUDIT`, with metadata read and Actions, Contents, Issues, and Pull requests read/write permissions required by the Copilot issue-assignment flow. Do not paste the token into chat, source files, issue text, or logs.
+5. The token's user must have Copilot coding-agent access. A token alone does not grant Copilot plan entitlement or enable the feature.
 
-## Activation
-1. Review and merge the setup pull request into `main`. The diagnostic workflow uses the `workflow_run` event and therefore must exist on the default branch to receive Android CI completion events.
-2. Confirm GitHub Actions is enabled for the repository.
-3. Confirm the workflow has read access to Actions runs and logs. It needs no write access to source code.
-4. After a failed Android CI run, open its linked `RIDER AutoFix Diagnostics` run and download the `rider-autofix-context-<run-id>` artifact.
-5. Give that artifact and the repository to the Browser/Coding Agent with this instruction:
+## What the workflow does
+1. Resolves and validates the exact failed source run.
+2. Collects failed/cancelled job metadata and available logs; redacts common credential patterns.
+3. Uploads `rider-autofix-context-<run-id>` as a 14-day artifact.
+4. Searches all issue states for the unique marker `rider-autofix-source-run:<run-id>`. If one exists, it reuses that issue instead of creating another.
+5. If no issue exists, creates one issue and assigns `copilot-swe-agent[bot]` with custom agent `rider-autofix`, passing exact run ID, commit SHA, artifact name, and repair instructions.
+6. The Copilot agent reads `.github/agents/rider-autofix.agent.md`, investigates the exact source commit and compares the finding with current `main`. If already fixed on `main`, it verifies and reports without an empty PR; otherwise it commits a repair to a `copilot/` branch and opens a PR. It must not merge.
+7. The workflow writes a summary with the source run, SHA, artifact, issue, and handoff state.
 
-   > Follow `.github/agents/rider-autofix.agent.md` exactly. Diagnose the failed run using the attached diagnostic bundle and the exact failing commit. Fix the actual root cause, preserve all tests, run the required verification, and submit a repair branch/pull request. Do not claim completion without a fresh passing CI run.
+## Least privilege
+- Evidence collection uses only `actions: read` and `contents: read` from the workflow token.
+- The user-to-server token is used only in the Copilot handoff step. It is not written to artifacts or summaries.
+- No workflow receives permission to merge PRs or change repository settings.
+- The handoff job is limited to 20 minutes and API calls use bounded retries.
 
-## Permissions and safety
-The diagnostic workflow requests only `actions: read` and `contents: read`. It does not modify repository files, secrets, branches, pull requests, or releases. The coding agent must use a separate branch and pull request and must not merge automatically.
+## Timeouts and failure behavior
+- The 20-minute timeout bounds evidence collection and issue assignment only. The Copilot cloud agent runs independently under GitHub's service and plan limits; this workflow cannot force-stop or guarantee a remote agent runtime deadline.
+- Missing `COPILOT_USER_TOKEN` is a hard, explicit blocker after the diagnostic artifact is uploaded.
+- HTTP 401/403/404/422 responses are surfaced as authentication, permission, feature/entitlement, or validation blockers; they are not retried indefinitely.
+- Transient API failures receive bounded retries.
+- If Copilot is unavailable, the failed source run and diagnostic artifact remain available for manual review.
+- No automatic merge is ever performed.
 
-## Repair loop
-1. Android CI completes.
-2. Diagnostics workflow collects failing jobs and logs.
-3. Coding agent investigates production source and tests.
-4. Agent commits the smallest safe repair to a separate branch and opens a PR.
-5. PR CI runs the same required checks.
-6. Agent reviews the new logs and repeats if necessary.
-7. A maintainer reviews and merges only after the complete verification evidence is satisfactory.
+## Manual activation
+Use Actions -> RIDER AutoFix -> Run workflow and enter the failed Android CI run ID. The run must have conclusion `failure`. The workflow will reuse an existing issue for that run or create/assign exactly one.
 
-## Important limitation
-No automated system can guarantee that every possible defect will be fixed. Some failures need unavailable devices, external services, signing credentials, or a human product decision. The system must report those blockers instead of manufacturing a PASS.
+## Current known prerequisite status
+The repository code can implement the handoff, but the connected GitHub integration previously received HTTP 403 when attempting to assign Copilot to Issue #2. That connection is not a supported substitute for a user-to-server token. Repository secrets and the account's Copilot plan/feature entitlement are not readable from this integration, so their current values cannot be asserted here. Until `COPILOT_USER_TOKEN` is configured and the account/repository entitlement is valid, the workflow will collect diagnostics but its Copilot handoff step will fail with the exact returned blocker.
+
+## Agent instructions
+See `.github/agents/rider-autofix.agent.md`.

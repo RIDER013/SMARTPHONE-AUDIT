@@ -260,7 +260,7 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
     )
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp).testTag("repair_shop_content"),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(auditText("SMARTPHONE AUDIT · RIDER"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
