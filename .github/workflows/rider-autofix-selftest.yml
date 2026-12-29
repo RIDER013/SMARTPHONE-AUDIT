@@ -23,3 +23,5 @@ jobs:
           gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/rider-autofix.yml/dispatches" \
             -f ref=main \
             -f inputs[run_id]="$SOURCE_RUN_ID"
+
+# Re-dispatch after the workflow's shell-state fix.
