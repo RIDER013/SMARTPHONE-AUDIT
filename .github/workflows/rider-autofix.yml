@@ -199,7 +199,7 @@ jobs:
           fi
           git switch -c "$BRANCH"
           git diff --check
-          git add -- app/src/main gradle build.gradle.kts settings.gradle.kts gradle.properties
+          git add -- app/src/main app/build.gradle.kts gradle build.gradle.kts settings.gradle.kts gradle.properties
           if git diff --cached --quiet; then
             echo "::error::Gemini reported a patch, but no allowed production changes are staged."
             exit 1
