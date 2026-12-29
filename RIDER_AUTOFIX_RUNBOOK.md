@@ -20,7 +20,7 @@ No Copilot license, Copilot token, paid coding-agent subscription, or Gemini CLI
 ## Workflow
 1. Resolve and validate the source run ID, exact source commit, and branch.
 2. Check out current `main` and create a detached worktree for the exact failing commit.
-3. Collect failed job metadata and logs. Redact common GitHub, Google, Slack, and password-like credential patterns.
+3. Collect failed job metadata and logs. Redact common GitHub, Google, Slack, API-key, password-like, and PEM private-key patterns.
 4. Upload `rider-autofix-context-<run-id>` for 14 days.
 5. Send the source/current code context and logs to `gemini-3.8-flash` using the Gemini API Free Tier.
 6. Require structured JSON with a diagnosis and unified diff. If current `main` already contains the fix, or the model cannot prove a safe repair, no PR is created.
