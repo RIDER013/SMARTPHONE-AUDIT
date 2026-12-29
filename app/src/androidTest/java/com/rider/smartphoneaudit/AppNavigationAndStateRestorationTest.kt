@@ -86,7 +86,7 @@ class AppNavigationAndStateRestorationTest {
             composeRule.onNodeWithText(activity.getString(buttonLabel)).performClick()
             composeRule.waitForIdle()
             if (screenTitle == R.string.core_engines_title) {
-                composeRule.onNodeWithTag("core_engines_screen_root").assertIsDisplayed()
+                composeRule.onNodeWithTag("core_engines_screen_root", useUnmergedTree = true).assertIsDisplayed()
             } else {
                 composeRule.onNodeWithText(activity.getString(screenTitle)).assertExists()
             }
@@ -125,9 +125,9 @@ class AppNavigationAndStateRestorationTest {
         composeRule.onNodeWithTag("delete_customer_confirmation_dialog", useUnmergedTree = true).assertIsDisplayed()
         composeRule.activityRule.scenario.recreate()
         composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithTag("delete_customer_confirmation_title").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithTag("delete_customer_confirmation_title", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithTag("delete_customer_confirmation_title").assertIsDisplayed()
+        composeRule.onNodeWithTag("delete_customer_confirmation_title", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithText("Cancel").performClick()
     }
 
