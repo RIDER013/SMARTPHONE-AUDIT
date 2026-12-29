@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.rider.smartphoneaudit.app.navigation.AppDestination
@@ -85,7 +86,7 @@ class AppNavigationAndStateRestorationTest {
             composeRule.onNodeWithText(activity.getString(buttonLabel)).performClick()
             composeRule.waitForIdle()
             if (screenTitle == R.string.core_engines_title) {
-                composeRule.onNodeWithTag("core_engines_screen", useUnmergedTree = true).assertIsDisplayed()
+                composeRule.onNodeWithTag("core_engines_screen", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
             } else {
                 composeRule.onNodeWithText(activity.getString(screenTitle)).assertExists()
             }
@@ -112,10 +113,10 @@ class AppNavigationAndStateRestorationTest {
         val activity = composeRule.activity
         composeRule.onNodeWithText(activity.getString(R.string.nav_shop)).performClick()
         composeRule.waitForIdle()
-        composeRule.onAllNodes(hasSetTextAction())[0].performTextInput("RIDER Delete Restore")
-        composeRule.onNodeWithText("Create customer").performClick()
+        composeRule.onNodeWithTag("customer_name_input").performTextInput("RIDER Delete Restore")
+        composeRule.onNodeWithTag("create_customer_button").performClick()
         composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithText("RIDER Delete Restore").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithTag("customer_record").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithTag("delete_customer_action").performClick()
         composeRule.waitUntil(10_000) {

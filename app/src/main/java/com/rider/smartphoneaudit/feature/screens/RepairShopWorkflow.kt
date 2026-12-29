@@ -262,7 +262,7 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
         Text(auditText("Offline customer intake, linked devices, service jobs, inspection history and customer-ready reports."))
 
         Text(auditText("1. Customer records"), style = MaterialTheme.typography.titleLarge)
-        OutlinedTextField(customerName, { customerName = it }, label = { Text(auditText("Customer name")) }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(customerName, { customerName = it }, label = { Text(auditText("Customer name")) }, modifier = Modifier.fillMaxWidth().testTag("customer_name_input"))
         OutlinedTextField(customerPhone, { customerPhone = it }, label = { Text(auditText("Contact (optional)")) }, modifier = Modifier.fillMaxWidth())
         Button(
             enabled = customerName.isNotBlank(),
@@ -273,7 +273,7 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
                     message = context.getString(R.string.customer_saved)
                 }
             },
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().testTag("create_customer_button")
         ) { Text(auditText("Create customer")) }
         OutlinedTextField(customerSearch, { customerSearch = it }, label = { Text(auditText("Search customers by name or contact")) }, modifier = Modifier.fillMaxWidth())
         TextButton(onClick = { selectedCustomerId = null; selectedDeviceId = null }) { Text(auditText("Show all customers and jobs")) }
@@ -281,7 +281,7 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
             items(visibleCustomers, key = { it.id }) { customer ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(customer.name, style = MaterialTheme.typography.titleMedium)
+                    Text(customer.name, Modifier.testTag("customer_record"), style = MaterialTheme.typography.titleMedium)
                     Text(if (customer.phone.isBlank()) stringResource(R.string.no_contact_supplied) else customer.phone)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = {
