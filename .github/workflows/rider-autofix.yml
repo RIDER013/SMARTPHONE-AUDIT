@@ -14,6 +14,7 @@ on:
 permissions:
   actions: read
   contents: read
+  issues: write
 
 concurrency:
   group: rider-autofix-${{ github.event.workflow_run.id || inputs.run_id }}
@@ -134,7 +135,7 @@ jobs:
           SOURCE_HEAD_SHA: ${{ steps.source.outputs.head_sha }}
           SOURCE_BRANCH: ${{ steps.source.outputs.branch }}
         run: |
-          cat > autofix-context/AGENT_HANDOFF.md <<EOF
+          cat > autofix-context/AGENT_HANDOFF.md <<'EOF'
           # RIDER AutoFix task
 
           Repository: $GITHUB_REPOSITORY
@@ -184,37 +185,26 @@ jobs:
             done
           }
           if [[ -z "${COPILOT_USER_TOKEN:-}" ]]; then
-            echo "::error::COPILOT_USER_TOKEN secret is missing. Copilot issue assignment requires a user-to-server token; GITHUB_TOKEN and GitHub App installation tokens are not supported for this assignment."
-            echo "handoff=blocked_missing_user_token" >> "$GITHUB_OUTPUT"
+            echo "::error::COPILOT_USER_TOKEN secret is empty. The secret exists in repository settings but must contain a supported user-to-server token for Copilot assignment."
+            echo "handoff=blocked_empty_user_token" >> "$GITHUB_OUTPUT"
             exit 1
           fi
-          export GH_TOKEN="$COPILOT_USER_TOKEN"
+
           MARKER="<!-- rider-autofix-source-run:$SOURCE_RUN_ID -->"
           ISSUES_JSON="$(gh_api_retry --paginate "repos/$GITHUB_REPOSITORY/issues?state=all&per_page=100" --jq '[.[] | select(.pull_request == null)]' | jq -s 'add // []')"
           EXISTING="$(jq -r --arg marker "$MARKER" '[.[] | select((.body // "") | contains($marker))] | first | .number // empty' <<< "$ISSUES_JSON")"
+
           if [[ -n "$EXISTING" ]]; then
-            ISSUE_STATE="$(jq -r --argjson n "$EXISTING" '.[] | select(.number == $n) | .state' <<< "$ISSUES_JSON")"
-            echo "Existing AutoFix issue #$EXISTING found for source run $SOURCE_RUN_ID (state=$ISSUE_STATE); not creating a duplicate."
-            ISSUE_HAS_COPILOT="$(jq -r --argjson n "$EXISTING" '.[] | select(.number == $n) | any(.assignees[]?; .login == "copilot-swe-agent[bot]")' <<< "$ISSUES_JSON")"
-            if [[ "$ISSUE_STATE" == "open" && "$ISSUE_HAS_COPILOT" != "true" ]]; then
-              ASSIGNMENT_RESPONSE="$(gh_api_retry --method POST "repos/$GITHUB_REPOSITORY/issues/$EXISTING/assignees" \
-                -f assignees[]='copilot-swe-agent[bot]' \
-                -f agent_assignment[target_repo]="$GITHUB_REPOSITORY" \
-                -f agent_assignment[base_branch]="main" \
-                -f agent_assignment[custom_agent]="rider-autofix" \
-                -f agent_assignment[custom_instructions]="Follow .github/agents/rider-autofix.agent.md. Inspect the exact source run $SOURCE_RUN_ID at commit $SOURCE_HEAD_SHA, compare with current main, and repair only if still needed. Preserve all tests; open a PR only for a new fix; never merge.")"
-              if ! jq -e '[.assignees[]?.login] | any(. == "copilot-swe-agent[bot]")' <<< "$ASSIGNMENT_RESPONSE" >/dev/null; then
-                echo "::error::Existing issue #$EXISTING did not return Copilot as an assignee after assignment."
-                exit 1
-              fi
-            else
-              echo "Copilot is already assigned or the deduplicated issue is closed; no new agent assignment was submitted."
+            ISSUE_NUMBER="$EXISTING"
+            ISSUE_STATE="$(jq -r --argjson n "$ISSUE_NUMBER" '.[] | select(.number == $n) | .state' <<< "$ISSUES_JSON")"
+            ISSUE_HAS_COPILOT="$(jq -r --argjson n "$ISSUE_NUMBER" '.[] | select(.number == $n) | any(.assignees[]?; .login == "copilot-swe-agent[bot]")' <<< "$ISSUES_JSON")"
+            echo "Reusing AutoFix issue #$ISSUE_NUMBER for source run $SOURCE_RUN_ID."
+            if [[ "$ISSUE_STATE" != "open" ]]; then
+              echo "::error::Existing deduplicated issue #$ISSUE_NUMBER is closed; refusing to create a duplicate."
+              exit 1
             fi
-            echo "issue_number=$EXISTING" >> "$GITHUB_OUTPUT"
-            echo "handoff=deduplicated" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          BODY="$(cat <<EOF
+          else
+            BODY="$(cat <<'EOF'
           $MARKER
 
           ## Automated Android CI failure
@@ -228,34 +218,40 @@ jobs:
           - Diagnostic artifact: rider-autofix-context-$SOURCE_RUN_ID (14-day retention)
 
           ## Required work
-          Read `.github/agents/rider-autofix.agent.md` and follow it exactly. Download and inspect the diagnostic artifact. Diagnose the real production root cause, preserve all tests and assertions, make the smallest correct fix on a dedicated branch, and open a PR. Do not merge. Verify fresh PR CI and continue repairing evidence-backed failures.
+          Read .github/agents/rider-autofix.agent.md and follow it exactly. Download and inspect the diagnostic artifact. Diagnose the real production root cause, preserve all tests and assertions, make the smallest correct fix on a dedicated branch, and open a PR. Do not merge. Verify fresh PR CI and continue repairing evidence-backed failures.
 
           ## Guardrails
           Do not change tests to hide product defects. Do not print or modify secrets. If a real blocker exists, report the exact blocker and stop safely.
           EOF
           )"
-          PAYLOAD="$(jq -n --arg title "RIDER AutoFix: repair Android CI run #$SOURCE_RUN_ID" --arg body "$BODY" --arg repo "$GITHUB_REPOSITORY" --arg marker "$MARKER" --arg instructions "Follow .github/agents/rider-autofix.agent.md. Inspect exact failed run $SOURCE_RUN_ID at commit $SOURCE_HEAD_SHA and diagnostic artifact rider-autofix-context-$SOURCE_RUN_ID. Compare with current main; if already fixed, verify and report without an empty PR. Otherwise preserve all tests, fix, and open a PR; never merge." '{title:$title,body:$body,assignees:["copilot-swe-agent[bot]"],agent_assignment:{target_repo:$repo,base_branch:"main",custom_agent:"rider-autofix",custom_instructions:$instructions}}')"
-          RESPONSE_FILE="$(mktemp)"
-          HTTP_CODE="$(curl --silent --show-error --output "$RESPONSE_FILE" --write-out '%{http_code}' \
-            -X POST -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" \
-            -H "Authorization: Bearer $COPILOT_USER_TOKEN" -H "Content-Type: application/json" \
-            "https://api.github.com/repos/$GITHUB_REPOSITORY/issues" --data "$PAYLOAD" || true)"
-          if [[ "$HTTP_CODE" != "201" ]]; then
-            echo "::error::Copilot assignment failed (HTTP $HTTP_CODE). Response follows with credentials excluded:"
-            jq -c '{message,errors,documentation_url,status}' "$RESPONSE_FILE" 2>/dev/null || sed -n '1,80p' "$RESPONSE_FILE"
-            echo "Check user-to-server token type/permissions, Copilot paid-plan entitlement, and whether Copilot coding agent is enabled for this repository."
-            exit 1
+            BODY="$(printf '%s' "$BODY" | sed               -e "s|\$MARKER|$MARKER|g"               -e "s|\$GITHUB_REPOSITORY|$GITHUB_REPOSITORY|g"               -e "s|\$SOURCE_RUN_ID|$SOURCE_RUN_ID|g"               -e "s|\$SOURCE_HEAD_SHA|$SOURCE_HEAD_SHA|g"               -e "s|\$SOURCE_BRANCH|$SOURCE_BRANCH|g"               -e "s|\$SOURCE_CONCLUSION|$SOURCE_CONCLUSION|g"               -e "s|\$GITHUB_SERVER_URL|$GITHUB_SERVER_URL|g"               -e "s|\$GITHUB_RUN_ID|$GITHUB_RUN_ID|g")"
+            CREATE_RESPONSE="$(gh_api_retry --method POST "repos/$GITHUB_REPOSITORY/issues" \
+              -f title="RIDER AutoFix: repair Android CI run #$SOURCE_RUN_ID" \
+              -f body="$BODY")"
+            ISSUE_NUMBER="$(jq -r '.number // empty' <<< "$CREATE_RESPONSE")"
+            [[ -n "$ISSUE_NUMBER" ]] || { echo "::error::Issue creation did not return an issue number."; exit 1; }
+            echo "Created AutoFix issue #$ISSUE_NUMBER using the workflow's repository-scoped token."
           fi
-          if ! jq -e '[.assignees[]?.login] | any(. == "copilot-swe-agent[bot]")' "$RESPONSE_FILE" >/dev/null; then
-            echo "::error::GitHub created an issue but did not return copilot-swe-agent[bot] as an assignee; refusing to report a successful handoff."
-            jq -c '{number,message,assignees}' "$RESPONSE_FILE"
-            exit 1
+
+          if [[ "$ISSUE_HAS_COPILOT" != "true" ]]; then
+            export GH_TOKEN="$COPILOT_USER_TOKEN"
+            ASSIGNMENT_RESPONSE="$(gh_api_retry --method POST "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/assignees" \
+              -f assignees[]='copilot-swe-agent[bot]' \
+              -f agent_assignment[target_repo]="$GITHUB_REPOSITORY" \
+              -f agent_assignment[base_branch]="main" \
+              -f agent_assignment[custom_agent]="rider-autofix" \
+              -f agent_assignment[custom_instructions]="Follow .github/agents/rider-autofix.agent.md. Inspect exact failed run $SOURCE_RUN_ID at commit $SOURCE_HEAD_SHA and diagnostic artifact rider-autofix-context-$SOURCE_RUN_ID. Compare with current main; if already fixed, verify and report without an empty PR. Otherwise preserve all tests, fix, and open a PR; never merge.")"
+            if ! jq -e '[.assignees[]?.login] | any(. == "copilot-swe-agent[bot]")' <<< "$ASSIGNMENT_RESPONSE" >/dev/null; then
+              echo "::error::Issue #$ISSUE_NUMBER exists, but GitHub did not confirm Copilot as an assignee."
+              jq -c '{message,errors,assignees}' <<< "$ASSIGNMENT_RESPONSE" 2>/dev/null || true
+              exit 1
+            fi
           fi
-          ISSUE_NUMBER="$(jq -r '.number' "$RESPONSE_FILE")"
+
           echo "issue_number=$ISSUE_NUMBER" >> "$GITHUB_OUTPUT"
           echo "handoff=assigned" >> "$GITHUB_OUTPUT"
           echo "Copilot assigned to AutoFix issue #$ISSUE_NUMBER for run $SOURCE_RUN_ID."
-
+          
       - name: Write final handoff summary
         if: always()
         env:
