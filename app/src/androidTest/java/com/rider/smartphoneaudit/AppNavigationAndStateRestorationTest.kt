@@ -6,6 +6,7 @@ import android.view.inputmethod.InputMethodManager
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.rider.smartphoneaudit.app.navigation.AppDestination
@@ -149,7 +151,13 @@ class AppNavigationAndStateRestorationTest {
         }
         composeRule.waitForIdle()
         try {
-            composeRule.onNodeWithTag("delete_customer_action").performScrollTo().assertIsDisplayed().performClick()
+            // Scroll the outer screen, then reveal the action inside the nested customer list.
+            composeRule.onNodeWithTag("repair_shop_content")
+                .performScrollToNode(hasTestTag("delete_customer_action"))
+            composeRule.onNodeWithTag("delete_customer_action")
+                .performScrollTo()
+                .assertIsDisplayed()
+                .performClick()
         } catch (failure: AssertionError) {
             throw AssertionError(
                 "Repair Shop state diagnostic failed at 'opening delete action'; delete action is not displayed after dismissing the keyboard. " +
