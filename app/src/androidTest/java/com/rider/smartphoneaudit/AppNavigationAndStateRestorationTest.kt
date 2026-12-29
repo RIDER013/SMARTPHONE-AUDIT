@@ -141,8 +141,10 @@ class AppNavigationAndStateRestorationTest {
         composeRule.onNodeWithTag("create_customer_button").performClick()
         waitForTag("customer_record", "customer insert")
 
-        composeRule.onNodeWithTag("delete_customer_action").performScrollTo().performClick()
-        waitForTag("delete_customer_confirmation_title", "opening delete confirmation")
+        composeRule.onNodeWithTag("delete_customer_action").assertIsDisplayed().performScrollTo().performClick()
+        waitForTag("delete_customer_confirmation_dialog", "opening delete confirmation dialog")
+        composeRule.onNodeWithTag("delete_customer_confirmation_dialog", useUnmergedTree = true).assertIsDisplayed()
+        waitForTag("delete_customer_confirmation_title", "rendering delete confirmation title")
         composeRule.onNodeWithTag("delete_customer_confirmation_title", useUnmergedTree = true).assertIsDisplayed()
 
         composeRule.activityRule.scenario.recreate()
