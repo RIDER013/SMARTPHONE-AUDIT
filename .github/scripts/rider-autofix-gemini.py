@@ -203,13 +203,27 @@ SOURCE AND CURRENT MAIN CODE:
         if any(x in patch for x in ("deleted file mode", "rename from ", "rename to ", "new file mode 120000", "old mode 120000")):
             raise RuntimeError("Patch attempted a deletion, rename, or symlink change.")
         paths = []
+        active_path = None
+        seen_old = set()
+        seen_new = set()
         for line in patch.splitlines():
             if line.startswith("diff --git "):
                 m = re.match(r"diff --git a/(.+) b/(.+)$", line)
                 if not m or m.group(1) != m.group(2) or not safe_path(m.group(2)):
                     raise RuntimeError("Patch path was outside the production allowlist.")
-                paths.append(m.group(2))
-        if not paths or len(paths) != len(set(paths)):
+                active_path = m.group(2)
+                paths.append(active_path)
+            elif line.startswith("--- "):
+                raw = line[4:]
+                if raw == "/dev/null" or not raw.startswith("a/") or raw[2:] != active_path:
+                    raise RuntimeError("Patch old-file header did not match its allowed diff path.")
+                seen_old.add(active_path)
+            elif line.startswith("+++ "):
+                raw = line[4:]
+                if raw == "/dev/null" or not raw.startswith("b/") or raw[2:] != active_path:
+                    raise RuntimeError("Patch new-file header did not match its allowed diff path.")
+                seen_new.add(active_path)
+        if not paths or len(paths) != len(set(paths)) or seen_old != set(paths) or seen_new != set(paths):
             raise RuntimeError("Patch did not contain valid unique production-file diff headers.")
         check = git(["apply", "--check", "--whitespace=error"], data=patch)
         if check.returncode:
