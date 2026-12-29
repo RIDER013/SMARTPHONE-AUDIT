@@ -9,6 +9,8 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -83,16 +85,38 @@ class AppNavigationAndStateRestorationTest {
             R.string.nav_compare to R.string.repair_intelligence_title
         )
         routes.forEach { (buttonLabel, screenTitle) ->
-            composeRule.onNodeWithText(activity.getString(buttonLabel)).performClick()
+            val buttonText = activity.getString(buttonLabel)
+            composeRule.onNodeWithText(buttonText).performScrollTo().performClick()
             composeRule.waitForIdle()
-            if (screenTitle == R.string.core_engines_title) {
-                composeRule.onNodeWithTag("core_engines_screen", useUnmergedTree = true).assertIsDisplayed()
-            } else {
-                composeRule.onNodeWithText(activity.getString(screenTitle)).assertExists()
+
+            val routeName = activity.getString(screenTitle)
+            try {
+                if (screenTitle == R.string.core_engines_title) {
+                    composeRule.onNodeWithTag("core_engines_screen_root", useUnmergedTree = true).assertIsDisplayed()
+                } else {
+                    composeRule.onNodeWithText(routeName).assertIsDisplayed()
+                }
+            } catch (failure: AssertionError) {
+                throw AssertionError(
+                    "Dashboard route diagnostic: tapped '$buttonText', expected '$routeName'. " +
+                        "Current semantics tree:\\n" + composeRule.onRoot(useUnmergedTree = true).printToString(),
+                    failure
+                )
             }
+
             composeRule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
             composeRule.waitForIdle()
-            composeRule.onNodeWithText(activity.getString(R.string.run_full_audit)).assertExists()
+            try {
+                composeRule.onNodeWithText(activity.getString(R.string.run_full_audit))
+                    .performScrollTo()
+                    .assertIsDisplayed()
+            } catch (failure: AssertionError) {
+                throw AssertionError(
+                    "Dashboard back-navigation diagnostic after '$buttonText'. Current semantics tree:\\n" +
+                        composeRule.onRoot(useUnmergedTree = true).printToString(),
+                    failure
+                )
+            }
         }
     }
 
@@ -115,20 +139,31 @@ class AppNavigationAndStateRestorationTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("customer_name_input").performTextInput("RIDER Delete Restore")
         composeRule.onNodeWithTag("create_customer_button").performClick()
-        composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithTag("customer_record", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
-        }
+        waitForTag("customer_record", "customer insert")
+
         composeRule.onNodeWithTag("delete_customer_action").performClick()
-        composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithTag("delete_customer_confirmation_title", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
-        }
+        waitForTag("delete_customer_confirmation_title", "opening delete confirmation")
         composeRule.onNodeWithTag("delete_customer_confirmation_title", useUnmergedTree = true).assertIsDisplayed()
+
         composeRule.activityRule.scenario.recreate()
-        composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithTag("delete_customer_confirmation_title", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
-        }
+        composeRule.waitForIdle()
+        waitForTag("delete_customer_confirmation_title", "restoring delete confirmation after Activity recreation")
         composeRule.onNodeWithTag("delete_customer_confirmation_title", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithText("Cancel").performClick()
+    }
+
+    private fun waitForTag(tag: String, stage: String) {
+        try {
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            }
+        } catch (failure: androidx.compose.ui.test.ComposeTimeoutException) {
+            throw AssertionError(
+                "Repair Shop state diagnostic failed at '$stage'; missing semantics tag '$tag'. " +
+                    "Current semantics tree:\\n" + composeRule.onRoot(useUnmergedTree = true).printToString(),
+                failure
+            )
+        }
     }
 
     @Test
