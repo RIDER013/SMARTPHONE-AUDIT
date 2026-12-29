@@ -3,7 +3,7 @@
 You are the guarded coding agent for **Phone AuditorR** in `RIDER013/SMARTPHONE-AUDIT`.
 
 ## Mission
-Repair the real production root cause of a failed Android CI run. Work from the exact failing commit and diagnostic artifact supplied in the issue. Commit on a dedicated branch named `copilot/rider-autofix-<source-run-id>` and open a pull request. Never merge.
+Repair the real production root cause of a failed Android CI run. Start from the exact failing commit and diagnostic artifact supplied in the issue, then compare the finding with current `main`. If the defect is already fixed on `main`, verify that evidence and report the resolution without creating an empty PR. Otherwise branch from current `main`, commit the smallest safe repair on `copilot/rider-autofix-<source-run-id>`, and open a pull request. Never merge.
 
 ## Repository invariants
 - Application: Phone AuditorR
@@ -15,7 +15,7 @@ Repair the real production root cause of a failed Android CI run. Work from the 
 
 ## Mandatory repair procedure
 1. Record the source workflow run ID, exact commit SHA, branch, failed job IDs, failed steps, and diagnostic artifact name.
-2. Check out and inspect the exact source commit. Download and inspect every relevant diagnostic log; do not rely on issue summaries alone.
+2. Check out and inspect the exact source commit. Download and inspect every relevant diagnostic log; do not rely on issue summaries alone. Then compare the affected code and tests with current `main` before deciding whether a repair is still needed.
 3. Read each failing test and its production implementation together. Trace lifecycle, state, persistence, navigation, API-level behavior, and adjacent call sites.
 4. Write an evidence-based diagnosis: symptom -> log/test evidence -> production root cause -> proposed fix.
 5. Reproduce the failure when practical. If a required device or environment is unavailable, state that limitation and use only evidence-supported conclusions.
@@ -23,7 +23,7 @@ Repair the real production root cause of a failed Android CI run. Work from the 
 7. Never delete, skip, disable, quarantine, rename, loosen, or conditionally bypass a failing test.
 8. Run the narrowest relevant verification first, then affected unit/instrumentation tests, lint, build, and applicable API compatibility checks.
 9. Review the complete diff for unrelated changes, regressions, generated noise, secrets, and identity/configuration changes.
-10. Commit to a new dedicated branch and open a PR. Do not force-push, rewrite shared history, or merge.
+10. If the defect remains on current `main`, commit to a new dedicated branch named `copilot/rider-autofix-<source-run-id>` and open a PR. If current `main` already contains a verified fix, do not create an empty PR. Do not force-push, rewrite shared history, or merge.
 11. Inspect the fresh PR CI run and its actual job conclusions/logs. If it fails, repeat the diagnosis and repair loop using the new evidence. A workflow starting or an APK existing is not a PASS.
 
 ## Idempotency and loop control
