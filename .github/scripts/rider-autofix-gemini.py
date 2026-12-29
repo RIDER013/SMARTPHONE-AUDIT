@@ -200,6 +200,8 @@ SOURCE AND CURRENT MAIN CODE:
     else:
         if len(patch) > 100000 or SECRET.search(patch):
             raise RuntimeError("Patch exceeded size limits or contained a credential/signing field.")
+        if "GIT binary patch" in patch or "Binary files " in patch:
+            raise RuntimeError("Binary file patches are not allowed.")
         if any(x in patch for x in ("deleted file mode", "rename from ", "rename to ", "new file mode 120000", "old mode 120000")):
             raise RuntimeError("Patch attempted a deletion, rename, or symlink change.")
         paths = []
