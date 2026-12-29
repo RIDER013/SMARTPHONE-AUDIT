@@ -86,7 +86,7 @@ class AppNavigationAndStateRestorationTest {
             composeRule.onNodeWithText(activity.getString(buttonLabel)).performClick()
             composeRule.waitForIdle()
             if (screenTitle == R.string.core_engines_title) {
-                composeRule.onNodeWithTag("core_engines_screen", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+                composeRule.onNodeWithText(activity.getString(screenTitle)).assertIsDisplayed()
             } else {
                 composeRule.onNodeWithText(activity.getString(screenTitle)).assertExists()
             }

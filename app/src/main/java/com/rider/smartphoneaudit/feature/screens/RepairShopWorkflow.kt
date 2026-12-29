@@ -134,44 +134,49 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
         matchesSearch && matchesStatus && matchesCustomer
     }.sortedByDescending { it.updatedAt }
 
-    if (pendingDeleteCustomer != null) AlertDialog(
+    if (pendingDeleteCustomerId != null) AlertDialog(
         onDismissRequest = { pendingDeleteCustomerId = null },
         title = { Text(auditText("Delete customer and linked records?"), modifier = Modifier.testTag("delete_customer_confirmation_title")) },
         text = { Text(auditText("This permanently deletes this customer, their devices, inspections, test results, repair jobs and technician notes from this phone.")) },
         confirmButton = {
             TextButton(onClick = {
-                val customer = pendingDeleteCustomer
-                if (customer != null) scope.launch {
+                val customerId = pendingDeleteCustomerId
+                if (customerId != null) scope.launch {
                     try {
-                        val reportFilesToDelete = mutableListOf<String>()
-                        db.withTransaction {
-                            val linkedDevices = db.deviceDao().getForCustomer(customer.id)
-                            linkedDevices.forEach { device ->
-                                db.inspectionDao().getForDevice(device.id).forEach { session ->
-                                    db.auditTestRecordDao().deleteForInspection(session.id)
-                                    db.reportRecordDao().getForInspection(session.id).forEach { report ->
-                                        reportFilesToDelete += report.fileName
+                        val customer = db.customerDao().getById(customerId)
+                        if (customer != null) {
+                            val reportFilesToDelete = mutableListOf<String>()
+                            db.withTransaction {
+                                val linkedDevices = db.deviceDao().getForCustomer(customer.id)
+                                linkedDevices.forEach { device ->
+                                    db.inspectionDao().getForDevice(device.id).forEach { session ->
+                                        db.auditTestRecordDao().deleteForInspection(session.id)
+                                        db.reportRecordDao().getForInspection(session.id).forEach { report ->
+                                            reportFilesToDelete += report.fileName
+                                        }
+                                        db.reportRecordDao().deleteForInspection(session.id)
+                                        db.retestReminderDao().deleteForInspection(session.id)
                                     }
-                                    db.reportRecordDao().deleteForInspection(session.id)
-                                    db.retestReminderDao().deleteForInspection(session.id)
+                                    db.comparisonRecordDao().deleteForDevice(device.id)
+                                    db.retestReminderDao().deleteForDevice(device.id)
+                                    db.repairRecordDao().deleteForDevice(device.id)
+                                    db.technicianNoteDao().deleteForDevice(device.id)
+                                    db.inspectionDao().deleteForDevice(device.id)
+                                    db.deviceDao().deleteById(device.id)
                                 }
-                                db.comparisonRecordDao().deleteForDevice(device.id)
-                                db.retestReminderDao().deleteForDevice(device.id)
-                                db.repairRecordDao().deleteForDevice(device.id)
-                                db.technicianNoteDao().deleteForDevice(device.id)
-                                db.inspectionDao().deleteForDevice(device.id)
-                                db.deviceDao().deleteById(device.id)
+                                db.repairRecordDao().deleteForCustomer(customer.id)
+                                db.technicianNoteDao().deleteForCustomer(customer.id)
+                                db.customerDao().deleteById(customer.id)
                             }
-                            db.repairRecordDao().deleteForCustomer(customer.id)
-                            db.technicianNoteDao().deleteForCustomer(customer.id)
-                            db.customerDao().deleteById(customer.id)
+                            reportFilesToDelete.forEach { deletePassportReportFile(context, it) }
+                            if (selectedCustomerId == customer.id) {
+                                selectedCustomerId = null
+                                selectedDeviceId = null
+                            }
+                            message = context.getString(R.string.customer_records_deleted)
+                        } else {
+                            message = context.getString(R.string.delete_failed, context.getString(R.string.database_error))
                         }
-                        reportFilesToDelete.forEach { deletePassportReportFile(context, it) }
-                        if (selectedCustomerId == customer.id) {
-                            selectedCustomerId = null
-                            selectedDeviceId = null
-                        }
-                        message = context.getString(R.string.customer_records_deleted)
                     } catch (error: Exception) {
                         message = context.getString(R.string.delete_failed, error.localizedMessage ?: context.getString(R.string.database_error))
                     }
