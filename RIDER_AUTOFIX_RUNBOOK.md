@@ -21,7 +21,7 @@ RIDER AutoFix collects failed Android CI evidence and submits one guarded repair
 3. Uploads `rider-autofix-context-<run-id>` as a 14-day artifact.
 4. Searches all issue states for the unique marker `rider-autofix-source-run:<run-id>`. If one exists, it reuses that issue instead of creating another.
 5. If no issue exists, creates one issue and assigns `copilot-swe-agent[bot]` with custom agent `rider-autofix`, passing exact run ID, commit SHA, artifact name, and repair instructions.
-6. The Copilot agent reads `.github/agents/rider-autofix.agent.md`, investigates source/tests, commits to a dedicated branch, and opens a PR. It must not merge.
+6. The Copilot agent reads `.github/agents/rider-autofix.agent.md`, investigates the exact source commit and compares the finding with current `main`. If already fixed on `main`, it verifies and reports without an empty PR; otherwise it commits a repair to a `copilot/` branch and opens a PR. It must not merge.
 7. The workflow writes a summary with the source run, SHA, artifact, issue, and handoff state.
 
 ## Least privilege
