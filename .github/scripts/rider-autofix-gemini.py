@@ -16,10 +16,10 @@ ROOT_FILES = {
     "README.md", "build.gradle", "build.gradle.kts", "settings.gradle",
     "settings.gradle.kts", "gradle.properties", "gradle/libs.versions.toml",
     "app/build.gradle", "app/build.gradle.kts",
-    ".github/agents/rider-autofix.agent.md",
+    "app/proguard-rules.pro",
 }
-PREFIXES = ("app/src/main/", "app/src/test/", "app/src/androidTest/", "gradle/")
-SUFFIXES = {".kt", ".java", ".xml", ".gradle", ".kts", ".toml", ".properties", ".pro", ".md"}
+PREFIXES = ("app/src/main/", "app/src/test/", "app/src/androidTest/", "app/schemas/", "gradle/")
+SUFFIXES = {".kt", ".java", ".xml", ".gradle", ".kts", ".toml", ".properties", ".pro", ".md", ".json"}
 ALLOWED_PREFIXES = ("app/src/main/", "gradle/")
 ALLOWED_FILES = {
     "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts",
