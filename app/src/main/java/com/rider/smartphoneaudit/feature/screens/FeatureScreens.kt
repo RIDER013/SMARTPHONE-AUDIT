@@ -61,7 +61,7 @@ private fun InspectionSection(title: String, expanded: Boolean, onToggle: () -> 
 
 @Composable
 private fun AuditPage(title: String, subtitle: String, navigate: (String) -> Unit, testTag: String? = null, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp).then(if (testTag != null) Modifier.testTag("${testTag}_root") else Modifier), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(stringResource(R.string.app_name), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         Text(auditText(title), modifier = Modifier.semantics { heading() }.then(if (testTag != null) Modifier.testTag(testTag) else Modifier), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Text(auditText(subtitle), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

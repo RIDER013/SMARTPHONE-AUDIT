@@ -136,6 +136,7 @@ fun RepairShopWorkflowScreen(db: AuditDatabase, context: Context, navigate: (Str
 
     if (pendingDeleteCustomerId != null) AlertDialog(
         onDismissRequest = { pendingDeleteCustomerId = null },
+        modifier = Modifier.testTag("delete_customer_confirmation_dialog"),
         title = { Text(auditText("Delete customer and linked records?"), modifier = Modifier.testTag("delete_customer_confirmation_title")) },
         text = { Text(auditText("This permanently deletes this customer, their devices, inspections, test results, repair jobs and technician notes from this phone.")) },
         confirmButton = {

@@ -86,7 +86,7 @@ class AppNavigationAndStateRestorationTest {
             composeRule.onNodeWithText(activity.getString(buttonLabel)).performClick()
             composeRule.waitForIdle()
             if (screenTitle == R.string.core_engines_title) {
-                composeRule.onNodeWithText(activity.getString(screenTitle)).assertIsDisplayed()
+                composeRule.onNodeWithTag("core_engines_screen_root").assertIsDisplayed()
             } else {
                 composeRule.onNodeWithText(activity.getString(screenTitle)).assertExists()
             }
@@ -116,13 +116,13 @@ class AppNavigationAndStateRestorationTest {
         composeRule.onNodeWithTag("customer_name_input").performTextInput("RIDER Delete Restore")
         composeRule.onNodeWithTag("create_customer_button").performClick()
         composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithTag("customer_record").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithTag("customer_record", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithTag("delete_customer_action").performClick()
         composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithTag("delete_customer_confirmation_title").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithTag("delete_customer_confirmation_dialog", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithTag("delete_customer_confirmation_title").assertIsDisplayed()
+        composeRule.onNodeWithTag("delete_customer_confirmation_dialog", useUnmergedTree = true).assertIsDisplayed()
         composeRule.activityRule.scenario.recreate()
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithTag("delete_customer_confirmation_title").fetchSemanticsNodes().isNotEmpty()
