@@ -12,7 +12,7 @@ RIDER AutoFix collects failed Android CI evidence and submits one guarded repair
 1. Enable GitHub Actions for the repository.
 2. Enable Copilot coding agent for this repository and ensure the account has an eligible paid Copilot plan. The repository must expose Copilot as an assignable agent.
 3. Add an Actions repository secret named `COPILOT_USER_TOKEN`. It must be a **user-to-server token** (fine-grained PAT or supported OAuth/GitHub App user-to-server token). GitHub's Copilot assignment API does not accept a GitHub Actions `GITHUB_TOKEN` or a GitHub App installation/server-to-server token.
-4. For a fine-grained PAT, grant repository access only to `RIDER013/SMARTPHONE-AUDIT`, with metadata read and Actions, Contents, Issues, and Pull requests read/write permissions required by the Copilot issue-assignment flow. Do not paste the token into chat, source files, issue text, or logs.
+4. The workflow's built-in `GITHUB_TOKEN` creates and deduplicates the issue using the repository-level `issues: write` permission. `COPILOT_USER_TOKEN` is used only for the Copilot coding-agent assignment endpoint; it must be a supported user-to-server token with access to this repository and the Copilot coding-agent feature. Do not paste the token into chat, source files, issue text, or logs.
 5. The token's user must have Copilot coding-agent access. A token alone does not grant Copilot plan entitlement or enable the feature.
 
 ## What the workflow does
@@ -42,7 +42,7 @@ RIDER AutoFix collects failed Android CI evidence and submits one guarded repair
 Use Actions -> RIDER AutoFix -> Run workflow and enter the failed Android CI run ID. The run must have conclusion `failure`. The workflow will reuse an existing issue for that run or create/assign exactly one.
 
 ## Current known prerequisite status
-The repository code can implement the handoff, but the connected GitHub integration previously received HTTP 403 when attempting to assign Copilot to Issue #2. That connection is not a supported substitute for a user-to-server token. Repository secrets and the account's Copilot plan/feature entitlement are not readable from this integration, so their current values cannot be asserted here. Until `COPILOT_USER_TOKEN` is configured and the account/repository entitlement is valid, the workflow will collect diagnostics but its Copilot handoff step will fail with the exact returned blocker.
+The `COPILOT_USER_TOKEN` Actions secret is present in the repository workflow environment. A previous run reached GitHub's issue-creation endpoint and returned HTTP 403 (`Resource not accessible by personal access token`). The workflow has since been changed so the repository-scoped `GITHUB_TOKEN` creates/deduplicates issues, while `COPILOT_USER_TOKEN` is used only for the Copilot agent-assignment request. This separates ordinary issue-write access from the user-to-server Copilot assignment requirement. The new assignment path still needs a fresh workflow run to confirm whether the token is accepted. If it returns 401/403, the token's supported type/access or Copilot coding-agent entitlement must be corrected; do not recreate or rename the existing secret.
 
 ## Agent instructions
 See `.github/agents/rider-autofix.agent.md`.
