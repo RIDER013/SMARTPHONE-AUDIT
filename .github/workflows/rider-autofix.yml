@@ -167,13 +167,20 @@ jobs:
           if [[ -n "$EXISTING" ]]; then
             ISSUE_STATE="$(jq -r --argjson n "$EXISTING" '.[] | select(.number == $n) | .state' <<< "$ISSUES_JSON")"
             echo "Existing AutoFix issue #$EXISTING found for source run $SOURCE_RUN_ID (state=$ISSUE_STATE); not creating a duplicate."
-            if [[ "$ISSUE_STATE" == "open" ]]; then
-              gh api --retry 3 --method POST "repos/$GITHUB_REPOSITORY/issues/$EXISTING/assignees" \
+            ISSUE_HAS_COPILOT="$(jq -r --argjson n "$EXISTING" '.[] | select(.number == $n) | any(.assignees[]?; .login == "copilot-swe-agent[bot]")' <<< "$ISSUES_JSON")"
+            if [[ "$ISSUE_STATE" == "open" && "$ISSUE_HAS_COPILOT" != "true" ]]; then
+              ASSIGNMENT_RESPONSE="$(gh api --retry 3 --method POST "repos/$GITHUB_REPOSITORY/issues/$EXISTING/assignees" \
                 -f assignees[]='copilot-swe-agent[bot]' \
                 -f agent_assignment[target_repo]="$GITHUB_REPOSITORY" \
                 -f agent_assignment[base_branch]="main" \
                 -f agent_assignment[custom_agent]="rider-autofix" \
-                -f agent_assignment[custom_instructions]="Follow .github/agents/rider-autofix.agent.md. Repair the exact source run $SOURCE_RUN_ID at commit $SOURCE_HEAD_SHA. Preserve all tests; open a PR; never merge."
+                -f agent_assignment[custom_instructions]="Follow .github/agents/rider-autofix.agent.md. Repair the exact source run $SOURCE_RUN_ID at commit $SOURCE_HEAD_SHA. Preserve all tests; open a PR; never merge.")"
+              if ! jq -e '[.assignees[]?.login] | any(. == "copilot-swe-agent[bot]")' <<< "$ASSIGNMENT_RESPONSE" >/dev/null; then
+                echo "::error::Existing issue #$EXISTING did not return Copilot as an assignee after assignment."
+                exit 1
+              fi
+            else
+              echo "Copilot is already assigned or the deduplicated issue is closed; no new agent assignment was submitted."
             fi
             echo "issue_number=$EXISTING" >> "$GITHUB_OUTPUT"
             echo "handoff=deduplicated" >> "$GITHUB_OUTPUT"
