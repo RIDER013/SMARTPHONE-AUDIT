@@ -208,7 +208,7 @@ def main():
     prompt = f"""RIDER AutoFix Android production repair.
 Source failed run: {args.source_run_id}
 Failing commit: {args.source_sha}
-Repair base commit: ${args.source_sha}
+Repair base commit: {args.source_sha}
 
 Repository access is provided through the GitHub tools. Do not assume source files are included below. First list files at the failing commit and at main, compare the relevant paths, then read only files needed to diagnose the earliest actual CI failure. You may search paths and read individual files on demand. The GitHub tools return only requested file content. Inspect no more than 20 files. Do not ask for secrets or inspect credentials.
 
