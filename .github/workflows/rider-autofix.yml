@@ -30,7 +30,8 @@ jobs:
        github.event.workflow_run.head_branch == 'main') ||
       github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    # GitHub-hosted jobs have a six-hour maximum; retries continue until success or this limit.
+    timeout-minutes: 360
     steps:
       - name: Check out current main
         uses: actions/checkout@v7
