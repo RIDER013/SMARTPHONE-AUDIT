@@ -331,6 +331,8 @@ jobs:
             echo "::error::No open AutoFix PR found for successful repair branch $SOURCE_BRANCH."
             exit 1
           fi
+          # Wait for all PR-head checks as well; the workflow_dispatch success alone is not enough.
+          gh pr checks "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --watch --fail-fast
           gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --squash
           echo "Automatic squash merge completed for PR #$PR_NUMBER after successful full Android CI."
           {
