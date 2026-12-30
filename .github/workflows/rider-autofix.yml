@@ -30,7 +30,8 @@ jobs:
        github.event.workflow_run.head_branch == 'main') ||
       github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    # GitHub-hosted jobs have a six-hour maximum; retries continue until success or this limit.
+    timeout-minutes: 360
     steps:
       - name: Check out current main
         uses: actions/checkout@v7
@@ -160,12 +161,33 @@ jobs:
             echo "::error::Repository Actions secret GEMINI_API_KEY is not configured. Diagnostic artifact has already been uploaded."
             exit 1
           fi
-          python .github/scripts/rider-autofix-gemini.py \
+          set +e
+          timeout --signal=TERM --kill-after=30s 330m python .github/scripts/rider-autofix-gemini.py \
             --source-run-id "$SOURCE_RUN_ID" \
             --source-sha "$SOURCE_HEAD_SHA" \
             --source-dir "$SOURCE_DIR" \
             --logs-dir autofix-context \
             --report-out autofix-context/GEMINI_REPORT.md
+          GEMINI_EXIT=$?
+          set -e
+          if [[ "$GEMINI_EXIT" -eq 124 || "$GEMINI_EXIT" -eq 137 ]]; then
+            echo "relaunch=true" >> "$GITHUB_OUTPUT"
+            echo "::warning::Gemini retry window reached 5h30m; dispatching a fresh AutoFix run with the same source run ID."
+            exit 1
+          fi
+          exit "$GEMINI_EXIT"
+
+      - name: Continue AutoFix in a fresh run before GitHub's job limit
+        if: steps.gemini.outputs.relaunch == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ steps.source.outputs.run_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh workflow run rider-autofix.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" \
+            --field "run_id=$SOURCE_RUN_ID"
+          echo "A fresh AutoFix run was queued for source run $SOURCE_RUN_ID."
 
       - name: Verify proposed production repair
         id: verify
