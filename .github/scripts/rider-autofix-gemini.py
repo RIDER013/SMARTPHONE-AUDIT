@@ -196,24 +196,25 @@ SOURCE AND CURRENT MAIN CODE:
         method="POST",
     )
     result = None
-    retry_delays = (30, 60, 120)
-    for attempt in range(len(retry_delays) + 1):
+    retry_delays = (30, 60, 120, 180, 300)
+    retry_number = 0
+    while True:
         try:
             with urllib.request.urlopen(request, timeout=240) as response:
                 result = json.loads(response.read().decode("utf-8"))
             break
         except urllib.error.HTTPError as exc:
             detail = scrub(exc.read().decode("utf-8", errors="replace"))[:1200]
-            if exc.code not in {429, 500, 502, 503, 504} or attempt == len(retry_delays):
+            if exc.code not in {429, 500, 502, 503, 504}:
                 raise RuntimeError(f"Gemini API HTTP {exc.code}: {detail}")
-            delay = retry_delays[attempt]
-            print(f"Gemini API HTTP {exc.code}; retry {attempt + 1}/{len(retry_delays)} in {delay}s.")
+            delay = retry_delays[min(retry_number, len(retry_delays) - 1)]
+            retry_number += 1
+            print(f"Gemini API HTTP {exc.code}; retry {retry_number} in {delay}s.")
             time.sleep(delay)
         except (urllib.error.URLError, TimeoutError) as exc:
-            if attempt == len(retry_delays):
-                raise RuntimeError("Gemini API network or timeout failure: " + type(exc).__name__)
-            delay = retry_delays[attempt]
-            print(f"Gemini API network/timeout error; retry {attempt + 1}/{len(retry_delays)} in {delay}s.")
+            delay = retry_delays[min(retry_number, len(retry_delays) - 1)]
+            retry_number += 1
+            print(f"Gemini API network/timeout error; retry {retry_number} in {delay}s: {type(exc).__name__}.")
             time.sleep(delay)
     candidates = (result or {}).get("candidates", [])
     if not candidates:
