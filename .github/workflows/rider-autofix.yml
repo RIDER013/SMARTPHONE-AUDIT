@@ -29,7 +29,8 @@ jobs:
        ((github.event.workflow_run.event == 'push' &&
          github.event.workflow_run.head_branch == 'main') ||
         (github.event.workflow_run.event == 'workflow_dispatch' &&
-         startsWith(github.event.workflow_run.head_branch, 'rider-autofix/')))) ||
+         (github.event.workflow_run.head_branch == 'main' ||
+          startsWith(github.event.workflow_run.head_branch, 'rider-autofix/'))))) ||
       github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     # GitHub-hosted jobs have a six-hour maximum; retries continue until success or this limit.
@@ -75,7 +76,7 @@ jobs:
           [[ "$CONCLUSION" == "failure" ]] || { echo "::error::Source run $RUN_ID is not a failed run"; exit 1; }
           if [[ "$SOURCE_EVENT" == "push" && "$SOURCE_BRANCH" == "main" ]]; then
             :
-          elif [[ "$SOURCE_EVENT" == "workflow_dispatch" && "$SOURCE_BRANCH" == rider-autofix/* ]]; then
+          elif [[ "$SOURCE_EVENT" == "workflow_dispatch" && ( "$SOURCE_BRANCH" == "main" || "$SOURCE_BRANCH" == rider-autofix/* ) ]]; then
             :
           else
             echo "::error::AutoFix accepts only main push failures or its own repair-branch workflow_dispatch failures. Pull-request and fork runs are not given write access."
@@ -93,6 +94,14 @@ jobs:
             echo "branch=$SOURCE_BRANCH"
             echo "source_dir=$SOURCE_DIR"
           } >> "$GITHUB_OUTPUT"
+
+      - name: Prepare exact failing commit as the repair base
+        env:
+          SOURCE_HEAD_SHA: ${{ steps.source.outputs.head_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git switch --detach "$SOURCE_HEAD_SHA"
 
       - name: Collect failed job metadata
         env:
@@ -207,6 +216,17 @@ jobs:
             --field "run_id=$SOURCE_RUN_ID"
           echo "A fresh AutoFix run was queued for source run $SOURCE_RUN_ID."
 
+      - name: Revalidate Gemini already_fixed result with Android CI
+        if: steps.gemini.outputs.status == 'already_fixed'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_BRANCH: ${{ steps.source.outputs.branch }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh workflow run android-ci.yml --repo "$GITHUB_REPOSITORY" --ref "$SOURCE_BRANCH"
+          echo "Fresh Android CI dispatched to independently verify Gemini's already_fixed claim."
+
       - name: Verify proposed production repair
         id: verify
         if: steps.gemini.outputs.patch_created == 'true'
@@ -226,23 +246,24 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_RUN_ID: ${{ steps.source.outputs.run_id }}
+          SOURCE_BRANCH: ${{ steps.source.outputs.branch }}
           VERIFY_OUTCOME: ${{ steps.verify.outcome }}
         shell: bash
         run: |
           set -euo pipefail
-          BRANCH="rider-autofix/$SOURCE_RUN_ID"
-          EXISTING_PR="$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --state open --json url --jq '.[0].url // empty')"
-          if [[ -n "$EXISTING_PR" ]]; then
-            echo "pr_url=$EXISTING_PR" >> "$GITHUB_OUTPUT"
-            echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
-            echo "Existing AutoFix PR reused: $EXISTING_PR"
-            exit 0
+          if [[ "$SOURCE_BRANCH" == rider-autofix/* ]]; then
+            BRANCH="$SOURCE_BRANCH"
+          else
+            BRANCH="rider-autofix/$SOURCE_RUN_ID"
           fi
-          if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
-            echo "::error::Branch $BRANCH already exists without an open PR. Refusing to overwrite or force-push it."
+          EXISTING_PR="$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --state open --json url --jq '.[0].url // empty')"
+          git switch -c "$BRANCH"
+          if [[ -n "$EXISTING_PR" ]]; then
+            echo "Existing AutoFix PR will be updated: $EXISTING_PR"
+          elif git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
+            echo "::error::Repair branch $BRANCH exists without an open PR; refusing to overwrite it."
             exit 1
           fi
-          git switch -c "$BRANCH"
           git diff --check
           git add -- app/src/main app/build.gradle.kts app/proguard-rules.pro gradle build.gradle.kts settings.gradle.kts gradle.properties
           if git diff --cached --quiet; then
@@ -262,9 +283,13 @@ jobs:
             echo "- Full Android CI will be dispatched on this repair branch."
             echo "- Automatic merge is enabled after the repair-branch Android CI succeeds."
           } > autofix-context/PR_BODY.md
-          PR_URL="$(gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$BRANCH" \
-            --title "RIDER AutoFix: repair Android CI run #$SOURCE_RUN_ID" \
-            --body-file autofix-context/PR_BODY.md)"
+          if [[ -n "$EXISTING_PR" ]]; then
+            PR_URL="$EXISTING_PR"
+          else
+            PR_URL="$(gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$BRANCH" \
+              --title "RIDER AutoFix: repair Android CI run #$SOURCE_RUN_ID" \
+              --body-file autofix-context/PR_BODY.md)"
+          fi
           echo "pr_url=$PR_URL" >> "$GITHUB_OUTPUT"
           echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
           # A new repair attempt supersedes older open AutoFix PRs after the replacement PR exists.
