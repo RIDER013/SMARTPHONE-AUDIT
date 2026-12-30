@@ -83,8 +83,10 @@ jobs:
             exit 1
           fi
           git cat-file -e "$HEAD_SHA^{commit}" 2>/dev/null || git fetch --no-tags origin "$HEAD_SHA"
-          SOURCE_DIR="$RUNNER_TEMP/rider-autofix-source"
-          git worktree add --detach "$SOURCE_DIR" "$HEAD_SHA"
+          # The main workspace is switched to HEAD_SHA in the next step.
+          # Do not create a second worktree for the same commit; Git forbids
+          # checking out that commit in two worktrees simultaneously.
+          SOURCE_DIR="$GITHUB_WORKSPACE"
           mkdir -p autofix-context
           printf 'Repository: %s\nSource run ID: %s\nSource event: %s\nSource branch: %s\nSource commit: %s\nCurrent main commit: %s\n' \
             "$GITHUB_REPOSITORY" "$RUN_ID" "$SOURCE_EVENT" "$SOURCE_BRANCH" "$HEAD_SHA" "$(git rev-parse HEAD)" > autofix-context/SOURCE_RUN.txt
