@@ -319,7 +319,7 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      - name: Enable automatic squash merge for the verified repair PR
+      - name: Squash-merge the verified repair PR
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_BRANCH: ${{ github.event.workflow_run.head_branch }}
@@ -331,12 +331,12 @@ jobs:
             echo "::error::No open AutoFix PR found for successful repair branch $SOURCE_BRANCH."
             exit 1
           fi
-          gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --auto --squash
-          echo "Automatic squash merge enabled for PR #$PR_NUMBER after successful full Android CI."
+          gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --squash
+          echo "Automatic squash merge completed for PR #$PR_NUMBER after successful full Android CI."
           {
             echo "## RIDER AutoFix automatic merge"
             echo "- Android CI: successful"
             echo "- Repair branch: $SOURCE_BRANCH"
             echo "- Pull request: #$PR_NUMBER"
-            echo "- Automatic squash merge: enabled"
+            echo "- Automatic squash merge: completed"
           } >> "$GITHUB_STEP_SUMMARY"
