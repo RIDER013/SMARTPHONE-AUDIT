@@ -196,20 +196,25 @@ SOURCE AND CURRENT MAIN CODE:
         method="POST",
     )
     result = None
-    for attempt in range(3):
+    retry_delays = (30, 60, 120)
+    for attempt in range(len(retry_delays) + 1):
         try:
             with urllib.request.urlopen(request, timeout=240) as response:
                 result = json.loads(response.read().decode("utf-8"))
             break
         except urllib.error.HTTPError as exc:
             detail = scrub(exc.read().decode("utf-8", errors="replace"))[:1200]
-            if exc.code not in {429, 500, 502, 503, 504} or attempt == 2:
+            if exc.code not in {429, 500, 502, 503, 504} or attempt == len(retry_delays):
                 raise RuntimeError(f"Gemini API HTTP {exc.code}: {detail}")
-            time.sleep(2 ** attempt)
+            delay = retry_delays[attempt]
+            print(f"Gemini API HTTP {exc.code}; retry {attempt + 1}/{len(retry_delays)} in {delay}s.")
+            time.sleep(delay)
         except (urllib.error.URLError, TimeoutError) as exc:
-            if attempt == 2:
+            if attempt == len(retry_delays):
                 raise RuntimeError("Gemini API network or timeout failure: " + type(exc).__name__)
-            time.sleep(2 ** attempt)
+            delay = retry_delays[attempt]
+            print(f"Gemini API network/timeout error; retry {attempt + 1}/{len(retry_delays)} in {delay}s.")
+            time.sleep(delay)
     candidates = (result or {}).get("candidates", [])
     if not candidates:
         raise RuntimeError("Gemini returned no candidate response.")
